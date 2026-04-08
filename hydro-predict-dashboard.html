@@ -1,0 +1,2432 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HYDRO-PREDICT — Sapanca Gölü Dijital İkizi</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@300;400;600;700;800&family=IBM+Plex+Mono:wght@300;400;500&family=Barlow:wght@300;400;500&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-annotation@3.0.1/dist/chartjs-plugin-annotation.min.js"></script>
+<style>
+  :root {
+    --deep:    #03080f;
+    --abyss:   #060e1a;
+    --surface: #0a1628;
+    --panel:   #0d1e35;
+    --edge:    #132540;
+    --rim:     #1a3050;
+    --teal:    #00c8e0;
+    --teal2:   #00e5d0;
+    --ice:     #7dd9f0;
+    --warn:    #ff6b35;
+    --danger:  #ff2b55;
+    --ok:      #00e5a0;
+    --muted:   #4a6b8a;
+    --text:    #c8dff0;
+    --bright:  #eaf6ff;
+    --mono:    'IBM Plex Mono', monospace;
+    --cond:    'Barlow Condensed', sans-serif;
+    --body:    'Barlow', sans-serif;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--deep);
+    color: var(--text);
+    font-family: var(--body);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── Animated water background ───────────────────────────── */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background:
+      radial-gradient(ellipse 80% 40% at 50% -10%, rgba(0,200,224,.08) 0%, transparent 70%),
+      radial-gradient(ellipse 60% 30% at 20% 110%, rgba(0,229,208,.06) 0%, transparent 60%),
+      radial-gradient(ellipse 40% 60% at 90% 50%, rgba(0,100,160,.06) 0%, transparent 70%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* ── Top Navigation ───────────────────────────────────────── */
+  nav {
+    position: sticky; top: 0; z-index: 100;
+    background: rgba(3,8,15,.92);
+    border-bottom: 1px solid var(--edge);
+    backdrop-filter: blur(12px);
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 2.5rem;
+    height: 60px;
+  }
+
+  .nav-brand {
+    display: flex; align-items: center; gap: 12px;
+  }
+
+  .brand-icon {
+    width: 34px; height: 34px;
+    background: linear-gradient(135deg, var(--teal), var(--teal2));
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-family: var(--cond); font-weight: 800; font-size: 14px;
+    color: var(--deep); letter-spacing: .05em;
+  }
+
+  .brand-text {
+    font-family: var(--cond); font-weight: 700;
+    font-size: 1.1rem; letter-spacing: .15em;
+    color: var(--bright);
+  }
+
+  .brand-sub {
+    font-family: var(--mono); font-size: .6rem;
+    color: var(--muted); letter-spacing: .1em;
+    margin-top: 1px;
+  }
+
+  .nav-status {
+    display: flex; align-items: center; gap: 8px;
+    font-family: var(--mono); font-size: .7rem; color: var(--ok);
+  }
+
+  .pulse {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: var(--ok);
+    animation: pulse 2s ease-in-out infinite;
+  }
+
+  @keyframes pulse {
+    0%,100% { opacity: 1; box-shadow: 0 0 0 0 rgba(0,229,160,.4); }
+    50%      { opacity: .7; box-shadow: 0 0 0 6px rgba(0,229,160,0); }
+  }
+
+  .nav-links {
+    display: flex; gap: 2rem;
+    list-style: none;
+  }
+
+  .nav-links a {
+    font-family: var(--cond); font-size: .85rem; font-weight: 600;
+    letter-spacing: .12em; text-transform: uppercase;
+    color: var(--muted); text-decoration: none;
+    transition: color .2s;
+  }
+  .nav-links a:hover { color: var(--teal); }
+
+  /* ── Hero Banner ──────────────────────────────────────────── */
+  .hero {
+    position: relative; z-index: 1;
+    padding: 3.5rem 2.5rem 2.5rem;
+    border-bottom: 1px solid var(--edge);
+  }
+
+  .hero-grid {
+    max-width: 1400px; margin: 0 auto;
+    display: grid; grid-template-columns: 1fr auto;
+    align-items: end; gap: 2rem;
+  }
+
+  .hero-label {
+    font-family: var(--mono); font-size: .65rem;
+    color: var(--teal); letter-spacing: .18em;
+    text-transform: uppercase; margin-bottom: .8rem;
+  }
+
+  .hero-title {
+    font-family: var(--cond); font-size: clamp(2.2rem,5vw,4rem);
+    font-weight: 800; letter-spacing: .05em; line-height: 1;
+    color: var(--bright);
+  }
+
+  .hero-title span { color: var(--teal); }
+
+  .hero-desc {
+    margin-top: 1rem; max-width: 600px;
+    font-size: .95rem; font-weight: 300; line-height: 1.7;
+    color: var(--muted);
+  }
+
+  .hero-stats {
+    display: flex; gap: 2.5rem;
+  }
+
+  .hstat {
+    text-align: right;
+  }
+
+  .hstat-val {
+    font-family: var(--cond); font-size: 2rem; font-weight: 700;
+    color: var(--teal2); line-height: 1;
+  }
+
+  .hstat-lbl {
+    font-family: var(--mono); font-size: .6rem;
+    color: var(--muted); letter-spacing: .1em;
+    margin-top: 4px;
+  }
+
+  /* ── Layout ───────────────────────────────────────────────── */
+  main {
+    position: relative; z-index: 1;
+    max-width: 1400px; margin: 0 auto;
+    padding: 2rem 2.5rem 4rem;
+  }
+
+  .section-header {
+    display: flex; align-items: baseline; gap: 1rem;
+    margin-bottom: 1.2rem; margin-top: 2.5rem;
+  }
+
+  .section-title {
+    font-family: var(--cond); font-weight: 700;
+    font-size: 1.3rem; letter-spacing: .12em;
+    text-transform: uppercase; color: var(--bright);
+  }
+
+  .section-line {
+    flex: 1; height: 1px;
+    background: linear-gradient(90deg, var(--edge) 0%, transparent 100%);
+  }
+
+  .section-badge {
+    font-family: var(--mono); font-size: .6rem;
+    color: var(--teal); background: rgba(0,200,224,.08);
+    border: 1px solid rgba(0,200,224,.2);
+    padding: 2px 8px; border-radius: 3px;
+    letter-spacing: .1em;
+  }
+
+  /* ── Cards ────────────────────────────────────────────────── */
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--edge);
+    border-radius: 12px;
+    padding: 1.4rem 1.6rem;
+    position: relative; overflow: hidden;
+  }
+
+  .card::before {
+    content: '';
+    position: absolute; top: 0; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--teal), transparent);
+    opacity: .4;
+  }
+
+  .card-label {
+    font-family: var(--mono); font-size: .62rem;
+    color: var(--muted); letter-spacing: .12em;
+    text-transform: uppercase; margin-bottom: .5rem;
+  }
+
+  .card-value {
+    font-family: var(--cond); font-size: 2.4rem;
+    font-weight: 700; line-height: 1; color: var(--bright);
+  }
+
+  .card-unit {
+    font-size: 1rem; font-weight: 400; color: var(--muted);
+    margin-left: 4px;
+  }
+
+  .card-delta {
+    font-family: var(--mono); font-size: .7rem;
+    margin-top: .4rem;
+  }
+
+  .delta-up   { color: var(--ok); }
+  .delta-down { color: var(--warn); }
+  .delta-crit { color: var(--danger); }
+
+  /* ── Status Grid ──────────────────────────────────────────── */
+  .status-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 1rem;
+  }
+
+  /* ── Lake Level Gauge ─────────────────────────────────────── */
+  .gauge-card {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 2rem;
+    align-items: center;
+  }
+
+  .gauge-wrap {
+    position: relative;
+    width: 160px; height: 160px;
+    flex-shrink: 0;
+  }
+
+  .gauge-wrap canvas { display: block; }
+
+  .gauge-center {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+  }
+
+  .gauge-num {
+    font-family: var(--cond); font-size: 1.8rem;
+    font-weight: 700; color: var(--bright); line-height: 1;
+  }
+
+  .gauge-sub {
+    font-family: var(--mono); font-size: .55rem;
+    color: var(--muted); letter-spacing: .08em;
+    margin-top: 2px;
+  }
+
+  .level-bars {
+    display: flex; flex-direction: column; gap: .6rem;
+  }
+
+  .lbar-row {
+    display: flex; align-items: center; gap: .8rem;
+  }
+
+  .lbar-lbl {
+    font-family: var(--mono); font-size: .62rem;
+    color: var(--muted); width: 100px; flex-shrink: 0;
+  }
+
+  .lbar-track {
+    flex: 1; height: 6px;
+    background: var(--edge); border-radius: 3px; overflow: hidden;
+  }
+
+  .lbar-fill {
+    height: 100%; border-radius: 3px;
+    transition: width 1.2s ease;
+  }
+
+  .lbar-val {
+    font-family: var(--mono); font-size: .65rem;
+    color: var(--text); width: 50px; text-align: right;
+  }
+
+  /* ── Chart containers ─────────────────────────────────────── */
+  .chart-card {
+    position: relative;
+  }
+
+  .chart-wrap {
+    position: relative; height: 260px;
+    margin-top: 1rem;
+  }
+
+  .chart-big {
+    height: 320px;
+  }
+
+  /* ── Warning System ───────────────────────────────────────── */
+  .warning-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 1rem;
+  }
+
+  .warn-card {
+    border-radius: 10px; padding: 1.2rem 1.4rem;
+    display: flex; gap: 1rem; align-items: flex-start;
+  }
+
+  .warn-ok     { background: rgba(0,229,160,.06); border: 1px solid rgba(0,229,160,.2); }
+  .warn-medium { background: rgba(255,107,53,.06); border: 1px solid rgba(255,107,53,.25); }
+  .warn-high   { background: rgba(255,43,85,.08);  border: 1px solid rgba(255,43,85,.3);
+                 animation: warnpulse 2.5s ease-in-out infinite; }
+
+  @keyframes warnpulse {
+    0%,100% { border-color: rgba(255,43,85,.3); }
+    50%     { border-color: rgba(255,43,85,.7); }
+  }
+
+  .warn-icon {
+    font-size: 1.4rem; flex-shrink: 0; margin-top: 2px;
+  }
+
+  .warn-title {
+    font-family: var(--cond); font-size: 1rem;
+    font-weight: 700; letter-spacing: .08em;
+  }
+
+  .warn-ok     .warn-title { color: var(--ok); }
+  .warn-medium .warn-title { color: var(--warn); }
+  .warn-high   .warn-title { color: var(--danger); }
+
+  .warn-desc {
+    font-size: .82rem; color: var(--muted);
+    line-height: 1.5; margin-top: .3rem;
+  }
+
+  .warn-action {
+    font-family: var(--mono); font-size: .65rem;
+    margin-top: .5rem; padding: .3rem .7rem;
+    border-radius: 4px; display: inline-block;
+  }
+
+  .warn-ok     .warn-action { color: var(--ok);   background: rgba(0,229,160,.1); }
+  .warn-medium .warn-action { color: var(--warn);  background: rgba(255,107,53,.1); }
+  .warn-high   .warn-action { color: var(--danger); background: rgba(255,43,85,.1); }
+
+  /* ── Digital Twin Map ─────────────────────────────────────── */
+  .map-panel {
+    display: grid;
+    grid-template-columns: 1fr 240px;
+    gap: 1rem;
+  }
+
+  .map-canvas-wrap {
+    height: 320px; position: relative;
+    background: var(--surface);
+    border-radius: 8px; overflow: hidden;
+  }
+
+  .map-svg { width: 100%; height: 100%; }
+
+  .map-layers {
+    display: flex; flex-direction: column; gap: .5rem;
+  }
+
+  .layer-btn {
+    display: flex; align-items: center; gap: .7rem;
+    padding: .7rem .9rem;
+    background: var(--surface); border: 1px solid var(--edge);
+    border-radius: 8px; cursor: pointer;
+    transition: border-color .2s, background .2s;
+    font-family: var(--body); font-size: .82rem;
+    color: var(--text);
+  }
+
+  .layer-btn.active {
+    border-color: var(--teal);
+    background: rgba(0,200,224,.06);
+    color: var(--teal);
+  }
+
+  .layer-dot {
+    width: 10px; height: 10px; border-radius: 2px; flex-shrink: 0;
+  }
+
+  /* ── Model metrics ────────────────────────────────────────── */
+  .metrics-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 1rem;
+  }
+
+  .metric-box {
+    background: var(--surface);
+    border: 1px solid var(--edge);
+    border-radius: 8px; padding: 1rem 1.2rem;
+    text-align: center;
+  }
+
+  .metric-val {
+    font-family: var(--cond); font-size: 2rem;
+    font-weight: 700; color: var(--teal2);
+  }
+
+  .metric-lbl {
+    font-family: var(--mono); font-size: .6rem;
+    color: var(--muted); letter-spacing: .1em;
+    margin-top: .3rem;
+  }
+
+  /* ── Timeline ─────────────────────────────────────────────── */
+  .timeline {
+    display: flex; gap: 0;
+    margin-top: .8rem;
+    border: 1px solid var(--edge); border-radius: 8px;
+    overflow: hidden;
+  }
+
+  .tl-step {
+    flex: 1; padding: .8rem 1rem;
+    border-right: 1px solid var(--edge);
+    background: var(--surface);
+    position: relative;
+  }
+
+  .tl-step:last-child { border-right: none; }
+
+  .tl-num {
+    font-family: var(--mono); font-size: .6rem;
+    color: var(--teal); letter-spacing: .1em;
+  }
+
+  .tl-name {
+    font-family: var(--cond); font-size: .9rem;
+    font-weight: 600; color: var(--bright); margin-top: 2px;
+  }
+
+  .tl-desc {
+    font-size: .72rem; color: var(--muted);
+    line-height: 1.4; margin-top: .3rem;
+  }
+
+  /* ── Footer ───────────────────────────────────────────────── */
+  footer {
+    position: relative; z-index: 1;
+    border-top: 1px solid var(--edge);
+    padding: 1.5rem 2.5rem;
+    display: flex; justify-content: space-between; align-items: center;
+    max-width: 1400px; margin: 0 auto;
+  }
+
+  .foot-brand {
+    font-family: var(--cond); font-weight: 700;
+    letter-spacing: .15em; color: var(--muted);
+  }
+
+  .foot-info {
+    font-family: var(--mono); font-size: .62rem;
+    color: var(--muted); letter-spacing: .08em;
+  }
+
+  /* ── Scrollbar ────────────────────────────────────────────── */
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: var(--abyss); }
+  ::-webkit-scrollbar-thumb { background: var(--edge); border-radius: 3px; }
+
+  /* ── Responsive ───────────────────────────────────────────── */
+  @media (max-width: 768px) {
+    nav { padding: 0 1.2rem; }
+    .nav-links { display: none; }
+    main { padding: 1.2rem 1.2rem 3rem; }
+    .hero { padding: 2rem 1.2rem 1.5rem; }
+    .hero-grid { grid-template-columns: 1fr; }
+    .gauge-card { grid-template-columns: 1fr; }
+    .map-panel { grid-template-columns: 1fr; }
+    .hero-stats { justify-content: flex-start; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ── Navigation ─────────────────────────────────────────────── -->
+<nav>
+  <div class="nav-brand">
+    <div class="brand-icon">HP</div>
+    <div>
+      <div class="brand-text">HYDRO-PREDICT</div>
+      <div class="brand-sub">SAPANCA GÖLÜ DİJİTAL İKİZİ</div>
+    </div>
+  </div>
+  <ul class="nav-links">
+    <li><a href="#dashboard">Dashboard</a></li>
+    <li><a href="#forecast">Tahmin</a></li>
+    <li><a href="#twin">Dijital İkiz</a></li>
+    <li><a href="#model">Model</a></li>
+  </ul>
+  <div class="nav-status">
+    <div class="pulse"></div>
+    SİSTEM CANLI · VERİ AKIŞI AKTİF
+  </div>
+</nav>
+
+<!-- ── Hero ───────────────────────────────────────────────────── -->
+<header class="hero">
+  <div class="hero-grid">
+    <div>
+      <div class="hero-label">// Karar Destek Sistemi · v2.1.0 · 07 Nisan 2026</div>
+      <h1 class="hero-title">Sapanca Gölü'nün<br><span>Geleceğini Yönetiyoruz</span></h1>
+      <p class="hero-desc">Hibrit derin öğrenme mimarisi ile 30–180 günlük su seviyesi projeksiyonları. Havzanın fiziksel yapısı, meteorolojik tahminler ve 25 yıllık hidrolojik veri tek bir sistemde birleşiyor.</p>
+    </div>
+    <div class="hero-stats">
+      <div class="hstat">
+        <div class="hstat-val">0.98</div>
+        <div class="hstat-lbl">F1-SCORE</div>
+      </div>
+      <div class="hstat">
+        <div class="hstat-val">4.6<span style="font-size:1rem;color:var(--muted)">cm</span></div>
+        <div class="hstat-lbl">HATA PAYI (MAE)</div>
+      </div>
+      <div class="hstat">
+        <div class="hstat-val">36</div>
+        <div class="hstat-lbl">DEĞİŞKEN</div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main>
+
+  <!-- ── LIVE DASHBOARD ─────────────────────────────────────── -->
+  <div id="dashboard">
+    <div class="section-header">
+      <span class="section-title">Canlı Durum Paneli</span>
+      <div class="section-line"></div>
+      <span class="section-badge">CANLI · 07.04.2026 09:42</span>
+    </div>
+
+    <!-- Row 1: status cards -->
+    <div class="status-grid">
+      <div class="card">
+        <div class="card-label">Güncel Göl Kotu</div>
+        <div class="card-value">30.47<span class="card-unit">m</span></div>
+        <div class="card-delta delta-up">↑ Kritik eşiğin 57 cm üzerinde</div>
+      </div>
+      <div class="card">
+        <div class="card-label">Kritik Eşik Mesafesi</div>
+        <div class="card-value">+0.57<span class="card-unit">m</span></div>
+        <div class="card-delta delta-up">≥ 29.90 m eşiği · GÜVENLİ ZON</div>
+      </div>
+      <div class="card">
+        <div class="card-label">Günlük Yağış</div>
+        <div class="card-value">3.2<span class="card-unit">mm</span></div>
+        <div class="card-delta delta-up">↑ Uzun dönem ortalamasının üzerinde</div>
+      </div>
+      <div class="card">
+        <div class="card-label">Sıcaklık / Bağıl Nem</div>
+        <div class="card-value">14.8<span class="card-unit">°C</span></div>
+        <div class="card-delta" style="color:var(--ice)">Nem: %68 · Rüzgar: 12 km/s KD</div>
+      </div>
+      <div class="card">
+        <div class="card-label">Günlük Buharlaşma</div>
+        <div class="card-value">2.1<span class="card-unit">mm</span></div>
+        <div class="card-delta delta-up">↓ Mevsim normu altında</div>
+      </div>
+      <div class="card">
+        <div class="card-label">30 Gün Tahmin (Min)</div>
+        <div class="card-value">30.12<span class="card-unit">m</span></div>
+        <div class="card-delta delta-up">Kritik seviye riski: DÜŞÜK</div>
+      </div>
+    </div>
+
+    <!-- Row 2: Gauge + level bars -->
+    <div style="margin-top:1rem;">
+      <div class="card gauge-card">
+        <div class="gauge-wrap">
+          <canvas id="gaugeChart" width="160" height="160"></canvas>
+          <div class="gauge-center">
+            <div class="gauge-num">30.47</div>
+            <div class="gauge-sub">METRE KOT</div>
+          </div>
+        </div>
+        <div>
+          <div class="card-label" style="margin-bottom:.9rem;">Rezervuar Doluluk Analizi</div>
+          <div class="level-bars">
+            <div class="lbar-row">
+              <span class="lbar-lbl">Güncel Seviye</span>
+              <div class="lbar-track"><div class="lbar-fill" style="width:72%;background:var(--teal)"></div></div>
+              <span class="lbar-val">30.47 m</span>
+            </div>
+            <div class="lbar-row">
+              <span class="lbar-lbl">Maksimum Kapasite</span>
+              <div class="lbar-track"><div class="lbar-fill" style="width:100%;background:var(--rim)"></div></div>
+              <span class="lbar-val">32.10 m</span>
+            </div>
+            <div class="lbar-row">
+              <span class="lbar-lbl">Kritik Eşik</span>
+              <div class="lbar-track"><div class="lbar-fill" style="width:42%;background:var(--danger)"></div></div>
+              <span class="lbar-val">29.90 m</span>
+            </div>
+            <div class="lbar-row">
+              <span class="lbar-lbl">Optimal Operasyon</span>
+              <div class="lbar-track"><div class="lbar-fill" style="width:65%;background:var(--ok)"></div></div>
+              <span class="lbar-val">30.80 m</span>
+            </div>
+            <div class="lbar-row">
+              <span class="lbar-lbl">Geçen Ay (Ort.)</span>
+              <div class="lbar-track"><div class="lbar-fill" style="width:68%;background:var(--ice);opacity:.5"></div></div>
+              <span class="lbar-val">30.28 m</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── 30-DAY FORECAST ────────────────────────────────────── -->
+  <div id="forecast">
+    <div class="section-header">
+      <span class="section-title">30 Günlük Su Seviyesi Tahmini</span>
+      <div class="section-line"></div>
+      <span class="section-badge">CNN + BiLSTM + ATTENTION</span>
+    </div>
+
+    <div class="card chart-card">
+      <div class="card-label">Günlük bazda projeksiyon · Gölgeli alan: %95 güven aralığı · Kırmızı çizgi: Kritik eşik (29.90 m)</div>
+      <div class="chart-wrap">
+        <canvas id="forecast30Chart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── 180-DAY STRATEGIC ──────────────────────────────────── -->
+  <div>
+    <div class="section-header">
+      <span class="section-title">180 Günlük Stratejik Projeksiyon</span>
+      <div class="section-line"></div>
+      <span class="section-badge">RECURSİVE TAHMİN</span>
+    </div>
+
+    <div class="card chart-card">
+      <div class="card-label">Uzun vadeli kuraklık analizi · Üç senaryo: İyimser / Baz / Kötümser</div>
+      <div class="chart-wrap chart-big">
+        <canvas id="forecast180Chart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── EARLY WARNING ──────────────────────────────────────── -->
+  <div>
+    <div class="section-header">
+      <span class="section-title">Erken Uyarı Sistemi</span>
+      <div class="section-line"></div>
+      <span class="section-badge">SASKİ · BELEDİYE</span>
+    </div>
+
+    <div class="warning-grid">
+      <div class="warn-card warn-ok">
+        <div class="warn-icon">✅</div>
+        <div>
+          <div class="warn-title">NORMAL OPERASYON</div>
+          <div class="warn-desc">Güncel seviye (30.47 m) kritik eşiğin (29.90 m) 57 cm üzerinde. 30 günlük tahmin güvenli zona işaret ediyor.</div>
+          <div class="warn-action">Rutin izleme devam ediyor</div>
+        </div>
+      </div>
+      <div class="warn-card warn-medium">
+        <div class="warn-icon">⚠️</div>
+        <div>
+          <div class="warn-title">ORTA VADELİ RİSK</div>
+          <div class="warn-desc">90 günlük projeksiyon kötümser senaryoda 30.05 m'ye gerileme riski gösteriyor. Hazırlık tedbirleri değerlendirilebilir.</div>
+          <div class="warn-action">→ Tüketim azaltma planı gözden geçirilsin</div>
+        </div>
+      </div>
+      <div class="warn-card warn-ok">
+        <div class="warn-icon">🌧️</div>
+        <div>
+          <div class="warn-title">METEOROLOJİK DURUM</div>
+          <div class="warn-desc">Önümüzdeki 7 günde toplam 18-24 mm yağış bekleniyor. Karla karışık yağış havzada ekstra dolum sağlayabilir.</div>
+          <div class="warn-action">ECMWF / MGM kaynaklı tahmin</div>
+        </div>
+      </div>
+      <div class="warn-card warn-ok">
+        <div class="warn-icon">💧</div>
+        <div>
+          <div class="warn-title">TALEP YÖNETİMİ</div>
+          <div class="warn-desc">Güncel içme suyu talebi mevsim normalinde. Nüfus artışı ve yaz sezonu için talep projeksiyonu hazır.</div>
+          <div class="warn-action">Kapasite planlaması: YETERLİ</div>
+        </div>
+      </div>
+      <div class="warn-card warn-ok">
+        <div class="warn-icon">🌿</div>
+        <div>
+          <div class="warn-title">ORMAN ÖRTÜSÜ & HAVZA</div>
+          <div class="warn-desc">ESA CORINE verisi: Havzanın %67'si orman örtüsüyle kaplı. Toprak geçirgenliği normal aralıkta, yüzey akışı dengeli.</div>
+          <div class="warn-action">FAO toprak indeksi: NORMALİZE</div>
+        </div>
+      </div>
+      <div class="warn-card warn-ok">
+        <div class="warn-icon">🏛️</div>
+        <div>
+          <div class="warn-title">YÖNETİM KAPASİTESİ</div>
+          <div class="warn-desc">SASKİ operasyonları normalin üzerinde. Kritik eşik aşılırsa otomatik alarm protokolü devreye alınacak.</div>
+          <div class="warn-action">Aksiyon planı: HAZIR</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── DIGITAL TWIN MAP ───────────────────────────────────── -->
+  <div id="twin">
+    <div class="section-header">
+      <span class="section-title">Dijital İkiz Katmanları</span>
+      <div class="section-line"></div>
+      <span class="section-badge">NASA SRTM · ESA CORINE · FAO</span>
+    </div>
+
+    <div class="card" style="padding:1.4rem;">
+      <div class="map-panel">
+        <div class="map-canvas-wrap">
+          <svg class="map-svg" viewBox="0 0 700 320" xmlns="http://www.w3.org/2000/svg" id="basinMap">
+            <defs>
+              <radialGradient id="lakeGrad" cx="50%" cy="50%" r="50%">
+                <stop offset="0%"   stop-color="#00c8e0" stop-opacity=".9"/>
+                <stop offset="100%" stop-color="#003d6e" stop-opacity=".8"/>
+              </radialGradient>
+              <linearGradient id="forestGrad" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%"   stop-color="#1a5c3a"/>
+                <stop offset="100%" stop-color="#0f3d25"/>
+              </linearGradient>
+              <filter id="glow">
+                <feGaussianBlur stdDeviation="3" result="blur"/>
+                <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+              </filter>
+            </defs>
+
+            <!-- Havza sınırı -->
+            <path d="M60,260 Q80,240 100,220 Q120,200 150,180 Q180,160 210,140 Q250,110 290,90 Q340,70 390,75 Q440,80 480,100 Q520,120 550,150 Q580,180 600,210 Q620,240 630,260 Q610,280 580,290 Q540,295 500,292 Q460,290 420,295 Q380,298 340,295 Q300,292 260,295 Q220,298 180,290 Q140,282 100,275 Z"
+              fill="url(#forestGrad)" stroke="#1e7a45" stroke-width="1" opacity=".8" id="layer-forest"/>
+
+            <!-- Göl gövdesi -->
+            <ellipse cx="360" cy="185" rx="140" ry="65"
+              fill="url(#lakeGrad)" stroke="rgba(0,200,224,.6)" stroke-width="1.5"
+              filter="url(#glow)" id="layer-lake"/>
+
+            <!-- Su seviyesi animasyon dalgaları -->
+            <path d="M220,178 Q260,170 300,178 Q340,186 380,178 Q420,170 460,178 Q490,183 500,185"
+              fill="none" stroke="rgba(0,229,208,.4)" stroke-width="1.5"
+              opacity="1">
+              <animateTransform attributeName="transform" type="translate"
+                values="0,0;20,0;0,0" dur="4s" repeatCount="indefinite"/>
+            </path>
+
+            <!-- Eğim konturları (terrain) -->
+            <path d="M100,100 Q200,60 350,55 Q480,50 600,110"
+              fill="none" stroke="rgba(100,150,200,.15)" stroke-width="1" id="layer-slope"/>
+            <path d="M120,130 Q220,85 350,80 Q480,75 590,140"
+              fill="none" stroke="rgba(100,150,200,.1)" stroke-width="1"/>
+            <path d="M140,160 Q240,115 350,110 Q480,105 575,170"
+              fill="none" stroke="rgba(100,150,200,.08)" stroke-width="1"/>
+
+            <!-- Akarsular -->
+            <path d="M150,80 Q180,120 220,155 Q250,175 270,183"
+              fill="none" stroke="rgba(0,200,224,.5)" stroke-width="1.5"
+              stroke-dasharray="4,3" id="layer-rivers"/>
+            <path d="M430,65 Q440,100 450,140 Q455,165 460,178"
+              fill="none" stroke="rgba(0,200,224,.5)" stroke-width="1.5"
+              stroke-dasharray="4,3"/>
+            <path d="M560,120 Q540,145 520,165 Q500,178 490,183"
+              fill="none" stroke="rgba(0,200,224,.4)" stroke-width="1"
+              stroke-dasharray="3,3"/>
+
+            <!-- Havza alanı toprak örtüsü -->
+            <circle cx="200" cy="130" r="8" fill="rgba(100,60,20,.4)" stroke="rgba(160,100,40,.3)" stroke-width="1" id="layer-soil"/>
+            <circle cx="500" cy="130" r="6" fill="rgba(100,60,20,.4)" stroke="rgba(160,100,40,.3)" stroke-width="1"/>
+            <circle cx="320" cy="105" r="5" fill="rgba(100,60,20,.3)" stroke="rgba(160,100,40,.3)" stroke-width="1"/>
+
+            <!-- İstasyon noktaları -->
+            <circle cx="360" cy="250" r="5" fill="var(--teal)" filter="url(#glow)"/>
+            <text x="370" y="254" font-family="'IBM Plex Mono'" font-size="9" fill="rgba(0,200,224,.8)">SASKİ İSTASYONU</text>
+
+            <circle cx="180" cy="100" r="4" fill="#00e5a0"/>
+            <text x="190" y="104" font-family="'IBM Plex Mono'" font-size="8" fill="rgba(0,229,160,.7)">MGM İSTASYONU</text>
+
+            <circle cx="520" cy="105" r="4" fill="#00e5a0"/>
+            <text x="530" y="109" font-family="'IBM Plex Mono'" font-size="8" fill="rgba(0,229,160,.7)">ECMWF NOKTASI</text>
+
+            <!-- Kritik seviye çizgisi gösterimi -->
+            <line x1="225" y1="192" x2="495" y2="192" stroke="rgba(255,43,85,.6)" stroke-width="1" stroke-dasharray="5,3"/>
+            <text x="500" y="195" font-family="'IBM Plex Mono'" font-size="8" fill="rgba(255,43,85,.8)">KRİTİK: 29.90m</text>
+
+            <!-- Kuzey oku -->
+            <g transform="translate(650,30)">
+              <polygon points="0,-12 4,8 0,4 -4,8" fill="var(--teal)" opacity=".7"/>
+              <text x="-4" y="22" font-family="'IBM Plex Mono'" font-size="8" fill="var(--muted)">K</text>
+            </g>
+
+            <!-- Ölçek -->
+            <line x1="50" y1="300" x2="130" y2="300" stroke="var(--muted)" stroke-width="1"/>
+            <text x="52" y="312" font-family="'IBM Plex Mono'" font-size="8" fill="var(--muted)">0      10 km</text>
+          </svg>
+        </div>
+
+        <!-- Layer controls -->
+        <div class="map-layers">
+          <div class="card-label" style="margin-bottom:.4rem;">KATMAN SEÇİMİ</div>
+          <button class="layer-btn active" onclick="toggleLayer(this,'layer-lake','layer-forest')">
+            <div class="layer-dot" style="background:var(--teal)"></div>
+            Göl Rezervuarı
+          </button>
+          <button class="layer-btn active" onclick="toggleLayer(this,'layer-forest')">
+            <div class="layer-dot" style="background:#1e7a45"></div>
+            Orman Örtüsü (ESA)
+          </button>
+          <button class="layer-btn active" onclick="toggleLayer(this,'layer-slope')">
+            <div class="layer-dot" style="background:rgba(100,150,200,.5)"></div>
+            Eğim Konturları (SRTM)
+          </button>
+          <button class="layer-btn active" onclick="toggleLayer(this,'layer-rivers')">
+            <div class="layer-dot" style="background:rgba(0,200,224,.6)"></div>
+            Akarsu Ağı
+          </button>
+          <button class="layer-btn active" onclick="toggleLayer(this,'layer-soil')">
+            <div class="layer-dot" style="background:rgba(100,60,20,.6)"></div>
+            Toprak Geçirgenliği (FAO)
+          </button>
+          <div style="margin-top:.8rem; padding-top:.8rem; border-top:1px solid var(--edge);">
+            <div class="card-label">VERİ KAYNAĞI</div>
+            <div style="font-family:var(--mono);font-size:.62rem;color:var(--muted);line-height:1.8;margin-top:.3rem;">
+              NASA SRTM DEM<br>
+              ESA CORINE 2024<br>
+              FAO Soil Types<br>
+              SASKİ Hidroloji
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── MODEL / METHODOLOGY ────────────────────────────────── -->
+  <div id="model">
+    <div class="section-header">
+      <span class="section-title">Model Mimarisi & Metodoloji</span>
+      <div class="section-line"></div>
+      <span class="section-badge">CNN + BiLSTM + ATTENTION</span>
+    </div>
+
+    <div class="metrics-row">
+      <div class="metric-box">
+        <div class="metric-val">0.98</div>
+        <div class="metric-lbl">F1-SCORE</div>
+      </div>
+      <div class="metric-box">
+        <div class="metric-val">0.046</div>
+        <div class="metric-lbl">MAE (4.6 CM)</div>
+      </div>
+      <div class="metric-box">
+        <div class="metric-val">9000+</div>
+        <div class="metric-lbl">EĞİTİM GÜNÜ</div>
+      </div>
+      <div class="metric-box">
+        <div class="metric-val">36</div>
+        <div class="metric-lbl">DEĞİŞKEN</div>
+      </div>
+      <div class="metric-box">
+        <div class="metric-val">60</div>
+        <div class="metric-lbl">KAYAN PENCERE</div>
+      </div>
+      <div class="metric-box">
+        <div class="metric-val">8500+</div>
+        <div class="metric-lbl">BENZERSİZ SENARYO</div>
+      </div>
+    </div>
+
+    <!-- Architecture visual -->
+    <div class="card" style="margin-top:1rem;">
+      <div class="card-label" style="margin-bottom:1rem;">HİBRİT DERİN ÖĞRENME MİMARİSİ</div>
+      <div style="display:flex;gap:0;overflow-x:auto;">
+
+        <div style="flex:1;min-width:130px;text-align:center;padding:1rem .8rem;background:var(--surface);border-radius:8px;margin:0 3px;">
+          <div style="font-size:1.4rem;margin-bottom:.4rem;">📡</div>
+          <div style="font-family:var(--cond);font-size:.9rem;font-weight:700;color:var(--teal2)">VERİ GİRİŞİ</div>
+          <div style="font-family:var(--mono);font-size:.6rem;color:var(--muted);margin-top:.4rem;line-height:1.6">
+            36 değişken<br>60 günlük pencere<br>StandardScaler
+          </div>
+        </div>
+
+        <div style="display:flex;align-items:center;color:var(--muted);font-size:1.2rem;padding:0 2px;">›</div>
+
+        <div style="flex:1;min-width:130px;text-align:center;padding:1rem .8rem;background:rgba(0,200,224,.06);border:1px solid rgba(0,200,224,.15);border-radius:8px;margin:0 3px;">
+          <div style="font-size:1.4rem;margin-bottom:.4rem;">🔬</div>
+          <div style="font-family:var(--cond);font-size:.9rem;font-weight:700;color:var(--teal)">CNN (Conv1D)</div>
+          <div style="font-family:var(--mono);font-size:.6rem;color:var(--muted);margin-top:.4rem;line-height:1.6">
+            Lokal korelasyon<br>Meteorolojik<br>örüntü tespiti
+          </div>
+        </div>
+
+        <div style="display:flex;align-items:center;color:var(--muted);font-size:1.2rem;padding:0 2px;">›</div>
+
+        <div style="flex:1;min-width:130px;text-align:center;padding:1rem .8rem;background:rgba(0,200,224,.06);border:1px solid rgba(0,200,224,.15);border-radius:8px;margin:0 3px;">
+          <div style="font-size:1.4rem;margin-bottom:.4rem;">🧠</div>
+          <div style="font-family:var(--cond);font-size:.9rem;font-weight:700;color:var(--teal)">BiLSTM</div>
+          <div style="font-family:var(--mono);font-size:.6rem;color:var(--muted);margin-top:.4rem;line-height:1.6">
+            Çift yönlü hafıza<br>Kuraklık döngüleri<br>Mevsimsellik
+          </div>
+        </div>
+
+        <div style="display:flex;align-items:center;color:var(--muted);font-size:1.2rem;padding:0 2px;">›</div>
+
+        <div style="flex:1;min-width:130px;text-align:center;padding:1rem .8rem;background:rgba(0,200,224,.06);border:1px solid rgba(0,200,224,.15);border-radius:8px;margin:0 3px;">
+          <div style="font-size:1.4rem;margin-bottom:.4rem;">🎯</div>
+          <div style="font-family:var(--cond);font-size:.9rem;font-weight:700;color:var(--teal)">ATTENTION</div>
+          <div style="font-family:var(--mono);font-size:.6rem;color:var(--muted);margin-top:.4rem;line-height:1.6">
+            Kritik günler<br>Ani yağış odağı<br>Ağırlıklı hafıza
+          </div>
+        </div>
+
+        <div style="display:flex;align-items:center;color:var(--muted);font-size:1.2rem;padding:0 2px;">›</div>
+
+        <div style="flex:1;min-width:130px;text-align:center;padding:1rem .8rem;background:rgba(0,229,160,.06);border:1px solid rgba(0,229,160,.15);border-radius:8px;margin:0 3px;">
+          <div style="font-size:1.4rem;margin-bottom:.4rem;">📊</div>
+          <div style="font-family:var(--cond);font-size:.9rem;font-weight:700;color:var(--ok)">ÇIKTI</div>
+          <div style="font-family:var(--mono);font-size:.6rem;color:var(--muted);margin-top:.4rem;line-height:1.6">
+            30–180 gün<br>projeksiyon<br>Güven aralığı
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Metodoloji timeline -->
+    <div>
+      <div class="card-label" style="margin-top:1.4rem;margin-bottom:.6rem;">SÜREÇ AKIŞI</div>
+      <div class="timeline">
+        <div class="tl-step">
+          <div class="tl-num">01</div>
+          <div class="tl-name">Veri Toplama</div>
+          <div class="tl-desc">NASA, ECMWF, MGM, SASKİ API'leri üzerinden çok kaynaklı veri çekimi</div>
+        </div>
+        <div class="tl-step">
+          <div class="tl-num">02</div>
+          <div class="tl-name">Ön İşleme</div>
+          <div class="tl-desc">StandardScaler normalizasyon · 60 günlük kayan pencere oluşturma</div>
+        </div>
+        <div class="tl-step">
+          <div class="tl-num">03</div>
+          <div class="tl-name">Model Eğitimi</div>
+          <div class="tl-desc">8500+ benzersiz senaryo · 2005–2025 25 yıllık veri · Hibrit mimari</div>
+        </div>
+        <div class="tl-step">
+          <div class="tl-num">04</div>
+          <div class="tl-name">Validasyon</div>
+          <div class="tl-desc">MAE: 0.046 · F1: 0.98 · Cross-validation ile performans doğrulama</div>
+        </div>
+        <div class="tl-step">
+          <div class="tl-num">05</div>
+          <div class="tl-name">Entegrasyon</div>
+          <div class="tl-desc">Web tabanlı dashboard · Gerçek zamanlı veri akışı · Alarm sistemi</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Data sources -->
+    <div style="margin-top:1rem;display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:.8rem;">
+      <div class="card" style="padding:1rem 1.2rem;">
+        <div class="card-label">HİDROLOJİ</div>
+        <div style="font-family:var(--cond);font-size:1.1rem;font-weight:600;color:var(--teal);margin-top:.3rem;">SASKİ</div>
+        <div style="font-family:var(--mono);font-size:.65rem;color:var(--muted);margin-top:.3rem;">Göl kotu · Günlük ölçüm</div>
+      </div>
+      <div class="card" style="padding:1rem 1.2rem;">
+        <div class="card-label">METEOROLOJİ</div>
+        <div style="font-family:var(--cond);font-size:1.1rem;font-weight:600;color:var(--teal);margin-top:.3rem;">MGM & Open-Meteo</div>
+        <div style="font-family:var(--mono);font-size:.65rem;color:var(--muted);margin-top:.3rem;">Yağış · Sıcaklık · Nem · Rüzgar · Basınç</div>
+      </div>
+      <div class="card" style="padding:1rem 1.2rem;">
+        <div class="card-label">İKLİM</div>
+        <div style="font-family:var(--cond);font-size:1.1rem;font-weight:600;color:var(--teal);margin-top:.3rem;">NASA POWER · ECMWF ERA5</div>
+        <div style="font-family:var(--mono);font-size:.65rem;color:var(--muted);margin-top:.3rem;">Buharlaşma · Güneş rad. · Kar suyu eşd.</div>
+      </div>
+      <div class="card" style="padding:1rem 1.2rem;">
+        <div class="card-label">FİZİKSEL (STATİK)</div>
+        <div style="font-family:var(--cond);font-size:1.1rem;font-weight:600;color:var(--teal);margin-top:.3rem;">SRTM · CORINE · FAO</div>
+        <div style="font-family:var(--mono);font-size:.65rem;color:var(--muted);margin-top:.3rem;">Eğim · Orman örtüsü · Toprak geçirgenliği</div>
+      </div>
+    </div>
+  </div>
+
+</main>
+
+<footer>
+  <div class="foot-brand">HYDRO-PREDICT · SAPANCA GÖLÜ DİJİTAL İKİZİ</div>
+  <div class="foot-info">CNN + BiLSTM + ATTENTION · MAE: 0.046 · F1: 0.98 · 2005–2025 · 36 Değişken</div>
+</footer>
+
+<script>
+/* ── Helper: generate date labels ────────────────────────── */
+function genDates(startDaysFromNow, count, step = 1) {
+  const labels = [];
+  const base = new Date();
+  for (let i = 0; i < count; i++) {
+    const d = new Date(base);
+    d.setDate(d.getDate() + startDaysFromNow + i * step);
+    labels.push(d.toLocaleDateString('tr-TR', { day:'2-digit', month:'short' }));
+  }
+  return labels;
+}
+
+/* ── Seeded pseudo-random for consistent demos ───────────── */
+function seededRand(seed) {
+  let s = seed;
+  return function() {
+    s = (s * 16807 + 0) % 2147483647;
+    return (s - 1) / 2147483646;
+  };
+}
+
+/* ── Gauge (Doughnut) ────────────────────────────────────── */
+(function() {
+  const ctx = document.getElementById('gaugeChart').getContext('2d');
+  const current = 30.47, max = 32.10, min = 28.50;
+  const range = max - min;
+  const fillPct = (current - min) / range;
+  const critPct = (29.90 - min) / range;
+
+  new Chart(ctx, {
+    type: 'doughnut',
+    data: {
+      datasets: [{
+        data: [fillPct * 100, (1 - fillPct) * 100],
+        backgroundColor: ['rgba(0,200,224,.85)', 'rgba(20,45,70,.5)'],
+        borderColor: ['rgba(0,229,208,.6)', 'transparent'],
+        borderWidth: [2, 0],
+        circumference: 270,
+        rotation: -135,
+      }]
+    },
+    options: {
+      cutout: '75%',
+      plugins: { legend: { display: false }, tooltip: { enabled: false } },
+      animation: { duration: 1200, easing: 'easeInOutQuart' }
+    }
+  });
+})();
+
+/* ── 30-Day Forecast ─────────────────────────────────────── */
+(function() {
+  const ctx = document.getElementById('forecast30Chart').getContext('2d');
+  const labels = genDates(0, 31);
+  const rng = seededRand(42);
+
+  // Simulate a gradual decline with noise
+  const base = [];
+  let level = 30.47;
+  for (let i = 0; i <= 30; i++) {
+    level += (rng() - 0.52) * 0.08;
+    base.push(parseFloat(level.toFixed(3)));
+  }
+
+  const upper = base.map(v => parseFloat((v + 0.08 + rng() * 0.04).toFixed(3)));
+  const lower = base.map(v => parseFloat((v - 0.08 - rng() * 0.04).toFixed(3)));
+
+  // Confidence band using fill between
+  new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [
+        {
+          label: 'Üst Sınır (%95)',
+          data: upper,
+          borderColor: 'transparent',
+          backgroundColor: 'rgba(0,200,224,.12)',
+          fill: '+2',
+          pointRadius: 0,
+          tension: .4,
+        },
+        {
+          label: 'Tahmin (Baz)',
+          data: base,
+          borderColor: '#00c8e0',
+          borderWidth: 2.5,
+          backgroundColor: 'transparent',
+          pointRadius: 0,
+          pointHoverRadius: 5,
+          tension: .4,
+          fill: false,
+        },
+        {
+          label: 'Alt Sınır (%95)',
+          data: lower,
+          borderColor: 'transparent',
+          backgroundColor: 'rgba(0,200,224,.12)',
+          fill: '-2',
+          pointRadius: 0,
+          tension: .4,
+        },
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: {
+          labels: { color: '#4a6b8a', font: { family: "'IBM Plex Mono'", size: 10 } }
+        },
+        annotation: {
+          annotations: {
+            critLine: {
+              type: 'line', yMin: 29.90, yMax: 29.90,
+              borderColor: 'rgba(255,43,85,.7)', borderWidth: 1.5,
+              borderDash: [6, 4],
+              label: {
+                content: 'KRİTİK: 29.90 m', display: true,
+                color: 'rgba(255,43,85,.9)',
+                font: { family: "'IBM Plex Mono'", size: 9 },
+                position: 'end', backgroundColor: 'rgba(255,43,85,.1)'
+              }
+            }
+          }
+        },
+        tooltip: {
+          backgroundColor: 'rgba(6,14,26,.95)',
+          borderColor: 'rgba(0,200,224,.3)', borderWidth: 1,
+          titleColor: '#00c8e0', bodyColor: '#c8dff0',
+          titleFont: { family: "'IBM Plex Mono'", size: 11 },
+          bodyFont: { family: "'IBM Plex Mono'", size: 10 },
+          callbacks: {
+            label: ctx => ` ${ctx.dataset.label}: ${ctx.parsed.y.toFixed(3)} m`
+          }
+        }
+      },
+      scales: {
+        x: {
+          grid: { color: 'rgba(26,48,80,.6)' },
+          ticks: { color: '#4a6b8a', font: { family: "'IBM Plex Mono'", size: 9 }, maxTicksLimit: 8 }
+        },
+        y: {
+          grid: { color: 'rgba(26,48,80,.6)' },
+          ticks: { color: '#4a6b8a', font: { family: "'IBM Plex Mono'", size: 9 },
+            callback: v => v.toFixed(2) + ' m' },
+          min: 29.6, max: 31.0
+        }
+      }
+    }
+  });
+})();
+
+/* ── 180-Day Strategic Projection ────────────────────────── */
+(function() {
+  const ctx = document.getElementById('forecast180Chart').getContext('2d');
+  const labels = genDates(0, 180, 1);
+  const rng1 = seededRand(11), rng2 = seededRand(22), rng3 = seededRand(33);
+
+  function genPath(seed, drift) {
+    const r = seededRand(seed);
+    const pts = []; let level = 30.47;
+    for (let i = 0; i < 180; i++) {
+      level += drift + (r() - 0.5) * 0.09;
+      pts.push(parseFloat(level.toFixed(3)));
+    }
+    return pts;
+  }
+
+  const optimistic  = genPath(10,  +0.002);
+  const base        = genPath(20,  -0.003);
+  const pessimistic = genPath(30,  -0.009);
+
+  new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [
+        {
+          label: 'İyimser Senaryo',
+          data: optimistic,
+          borderColor: 'rgba(0,229,160,.8)',
+          borderWidth: 1.5,
+          backgroundColor: 'rgba(0,229,160,.05)',
+          pointRadius: 0, tension: .4,
+          fill: false,
+        },
+        {
+          label: 'Baz Senaryo',
+          data: base,
+          borderColor: '#00c8e0',
+          borderWidth: 2.5,
+          backgroundColor: 'transparent',
+          pointRadius: 0, tension: .4,
+          fill: false,
+        },
+        {
+          label: 'Kötümser Senaryo',
+          data: pessimistic,
+          borderColor: 'rgba(255,107,53,.8)',
+          borderWidth: 1.5,
+          backgroundColor: 'rgba(255,107,53,.05)',
+          pointRadius: 0, tension: .4,
+          fill: false,
+        },
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: {
+          labels: { color: '#4a6b8a', font: { family: "'IBM Plex Mono'", size: 10 } }
+        },
+        annotation: {
+          annotations: {
+            critLine: {
+              type: 'line', yMin: 29.90, yMax: 29.90,
+              borderColor: 'rgba(255,43,85,.7)', borderWidth: 1.5,
+              borderDash: [6, 4],
+              label: {
+                content: 'KRİTİK EŞİK: 29.90 m', display: true,
+                color: 'rgba(255,43,85,.9)',
+                font: { family: "'IBM Plex Mono'", size: 9 },
+                position: 'start', backgroundColor: 'rgba(255,43,85,.1)'
+              }
+            }
+          }
+        },
+        tooltip: {
+          backgroundColor: 'rgba(6,14,26,.95)',
+          borderColor: 'rgba(0,200,224,.3)', borderWidth: 1,
+          titleColor: '#00c8e0', bodyColor: '#c8dff0',
+          titleFont: { family: "'IBM Plex Mono'", size: 11 },
+          bodyFont: { family: "'IBM Plex Mono'", size: 10 },
+          callbacks: {
+            label: ctx => ` ${ctx.dataset.label}: ${ctx.parsed.y.toFixed(3)} m`
+          }
+        }
+      },
+      scales: {
+        x: {
+          grid: { color: 'rgba(26,48,80,.5)' },
+          ticks: { color: '#4a6b8a', font: { family: "'IBM Plex Mono'", size: 9 }, maxTicksLimit: 10 }
+        },
+        y: {
+          grid: { color: 'rgba(26,48,80,.5)' },
+          ticks: { color: '#4a6b8a', font: { family: "'IBM Plex Mono'", size: 9 },
+            callback: v => v.toFixed(2) + ' m' },
+          min: 28.8, max: 31.8
+        }
+      }
+    }
+  });
+})();
+
+/* ── Map Layer Toggle ────────────────────────────────────── */
+function toggleLayer(btn, ...layerIds) {
+  btn.classList.toggle('active');
+  const isActive = btn.classList.contains('active');
+  layerIds.forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.style.opacity = isActive ? '' : '0';
+  });
+}
+
+/* ── Live clock update ───────────────────────────────────── */
+function updateClock() {
+  const now = new Date();
+  const ts = now.toLocaleString('tr-TR', {
+    day:'2-digit', month:'short', year:'numeric',
+    hour:'2-digit', minute:'2-digit', second:'2-digit'
+  });
+  const badges = document.querySelectorAll('.section-badge');
+  if (badges.length > 0) {
+    badges[0].textContent = `CANLI · ${ts.replace(',','')}`;
+  }
+}
+setInterval(updateClock, 1000);
+updateClock();
+</script>
+
+<!-- ════════════════════════════════════════════════════════════
+     ADMIN PANELİ — Ctrl+Shift+A ile aç/kapat
+     Şifre: hydro2025
+═══════════════════════════════════════════════════════════════ -->
+<style>
+/* ── Admin Trigger Button ── */
+#adminTrigger {
+  position: fixed; bottom: 24px; right: 24px; z-index: 9000;
+  width: 42px; height: 42px; border-radius: 50%;
+  background: rgba(0,200,224,.12);
+  border: 1px solid rgba(0,200,224,.25);
+  cursor: pointer; display: flex; align-items: center; justify-content: center;
+  font-size: 16px; color: rgba(0,200,224,.4);
+  transition: all .3s; backdrop-filter: blur(8px);
+}
+#adminTrigger:hover { background: rgba(0,200,224,.22); color: var(--teal); border-color: var(--teal); }
+
+/* ── Backdrop ── */
+#adminBackdrop {
+  display: none; position: fixed; inset: 0; z-index: 9001;
+  background: rgba(0,0,0,.6); backdrop-filter: blur(4px);
+}
+
+/* ── Login Modal ── */
+#adminLogin {
+  display: none; position: fixed; inset: 0; z-index: 9010;
+  align-items: center; justify-content: center;
+}
+#adminLogin.show { display: flex; }
+.login-box {
+  background: #0d1e35; border: 1px solid rgba(0,200,224,.3);
+  border-radius: 16px; padding: 2.5rem;
+  min-width: 320px; text-align: center;
+  box-shadow: 0 0 60px rgba(0,200,224,.15);
+}
+.login-logo { font-family: var(--cond); font-size: 1.4rem; font-weight: 800;
+  letter-spacing: .15em; color: var(--bright); margin-bottom: .4rem; }
+.login-sub  { font-family: var(--mono); font-size: .62rem;
+  color: var(--muted); letter-spacing: .1em; margin-bottom: 1.8rem; }
+.login-input {
+  width: 100%; padding: .7rem 1rem; border-radius: 8px;
+  background: rgba(255,255,255,.05); border: 1px solid var(--edge);
+  color: var(--bright); font-family: var(--mono); font-size: .9rem;
+  text-align: center; letter-spacing: .2em; outline: none;
+  transition: border-color .2s; margin-bottom: .8rem;
+}
+.login-input:focus { border-color: var(--teal); }
+.login-input.error { border-color: var(--danger); animation: shake .3s; }
+@keyframes shake {
+  0%,100%{transform:translateX(0)} 25%{transform:translateX(-6px)} 75%{transform:translateX(6px)}
+}
+.login-btn {
+  width: 100%; padding: .7rem; border-radius: 8px;
+  background: linear-gradient(135deg, var(--teal), var(--teal2));
+  border: none; color: #03080f; font-family: var(--cond);
+  font-size: 1rem; font-weight: 700; letter-spacing: .1em;
+  cursor: pointer; transition: opacity .2s;
+}
+.login-btn:hover { opacity: .85; }
+.login-hint { font-family: var(--mono); font-size: .58rem;
+  color: var(--muted); margin-top: .8rem; }
+
+/* ── Admin Panel Drawer ── */
+#adminPanel {
+  position: fixed; top: 0; right: -520px; width: 500px; height: 100vh;
+  z-index: 9005; background: #060e1a;
+  border-left: 1px solid rgba(0,200,224,.2);
+  box-shadow: -20px 0 60px rgba(0,0,0,.6);
+  display: flex; flex-direction: column;
+  transition: right .35s cubic-bezier(.4,0,.2,1);
+  overflow: hidden;
+}
+#adminPanel.open { right: 0; }
+
+.ap-header {
+  padding: 1.2rem 1.4rem;
+  border-bottom: 1px solid rgba(0,200,224,.15);
+  display: flex; align-items: center; justify-content: space-between;
+  background: rgba(0,200,224,.04);
+  flex-shrink: 0;
+}
+.ap-title {
+  font-family: var(--cond); font-size: 1.1rem; font-weight: 700;
+  letter-spacing: .12em; color: var(--teal);
+}
+.ap-subtitle {
+  font-family: var(--mono); font-size: .6rem;
+  color: var(--muted); letter-spacing: .08em; margin-top: 2px;
+}
+.ap-close {
+  width: 32px; height: 32px; border-radius: 6px;
+  background: rgba(255,43,85,.1); border: 1px solid rgba(255,43,85,.25);
+  color: var(--danger); cursor: pointer; font-size: 16px;
+  display: flex; align-items: center; justify-content: center;
+  transition: background .2s;
+}
+.ap-close:hover { background: rgba(255,43,85,.25); }
+
+/* Tab bar */
+.ap-tabs {
+  display: flex; border-bottom: 1px solid var(--edge);
+  flex-shrink: 0; overflow-x: auto;
+}
+.ap-tab {
+  padding: .65rem 1rem; font-family: var(--mono); font-size: .65rem;
+  color: var(--muted); cursor: pointer; white-space: nowrap;
+  border-bottom: 2px solid transparent; transition: all .2s;
+  letter-spacing: .08em;
+}
+.ap-tab.active { color: var(--teal); border-bottom-color: var(--teal); }
+.ap-tab:hover { color: var(--text); }
+
+/* Content area */
+.ap-body {
+  flex: 1; overflow-y: auto; padding: 1.2rem 1.4rem;
+}
+.ap-body::-webkit-scrollbar { width: 4px; }
+.ap-body::-webkit-scrollbar-thumb { background: var(--edge); border-radius: 2px; }
+
+/* Tab panes */
+.ap-pane { display: none; }
+.ap-pane.active { display: block; }
+
+/* Form fields */
+.ap-section {
+  margin-bottom: 1.6rem;
+}
+.ap-section-title {
+  font-family: var(--cond); font-size: .85rem; font-weight: 600;
+  letter-spacing: .1em; color: var(--ice);
+  border-bottom: 1px solid var(--edge); padding-bottom: .4rem;
+  margin-bottom: .9rem;
+}
+.ap-field {
+  margin-bottom: .9rem;
+}
+.ap-label {
+  font-family: var(--mono); font-size: .6rem;
+  color: var(--muted); letter-spacing: .08em;
+  display: block; margin-bottom: .3rem;
+}
+.ap-input, .ap-textarea, .ap-select {
+  width: 100%; padding: .55rem .8rem;
+  background: rgba(255,255,255,.04); border: 1px solid var(--edge);
+  border-radius: 6px; color: var(--text); font-family: var(--mono);
+  font-size: .78rem; outline: none; transition: border-color .2s;
+}
+.ap-input:focus, .ap-textarea:focus, .ap-select:focus {
+  border-color: var(--teal);
+}
+.ap-textarea { min-height: 70px; resize: vertical; }
+.ap-select { cursor: pointer; }
+.ap-select option { background: #0d1e35; }
+
+.ap-row { display: grid; grid-template-columns: 1fr 1fr; gap: .7rem; }
+.ap-row-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: .7rem; }
+
+.ap-color-row {
+  display: flex; align-items: center; gap: .8rem;
+}
+.ap-color-input {
+  width: 40px; height: 32px; border-radius: 6px; border: 1px solid var(--edge);
+  background: transparent; cursor: pointer; padding: 2px;
+}
+
+/* Range slider */
+.ap-range {
+  width: 100%; accent-color: var(--teal);
+  margin-top: .3rem;
+}
+.ap-range-val {
+  font-family: var(--mono); font-size: .72rem;
+  color: var(--teal); float: right;
+}
+
+/* Toggle */
+.ap-toggle-row {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: .5rem 0; border-bottom: 1px solid rgba(26,48,80,.4);
+}
+.ap-toggle-lbl {
+  font-family: var(--mono); font-size: .68rem; color: var(--text);
+}
+.ap-toggle {
+  width: 36px; height: 20px; border-radius: 10px;
+  background: var(--edge); cursor: pointer; position: relative;
+  transition: background .2s; border: none; outline: none; flex-shrink: 0;
+}
+.ap-toggle.on { background: var(--teal); }
+.ap-toggle::after {
+  content: ''; position: absolute; top: 2px; left: 2px;
+  width: 16px; height: 16px; border-radius: 50%;
+  background: #fff; transition: left .2s;
+}
+.ap-toggle.on::after { left: 18px; }
+
+/* Buttons */
+.ap-footer {
+  padding: 1rem 1.4rem; border-top: 1px solid var(--edge);
+  display: flex; gap: .7rem; flex-shrink: 0;
+}
+.ap-btn {
+  flex: 1; padding: .65rem; border-radius: 8px; cursor: pointer;
+  font-family: var(--cond); font-size: .9rem; font-weight: 700;
+  letter-spacing: .08em; border: none; transition: all .2s;
+}
+.ap-btn-primary {
+  background: linear-gradient(135deg, var(--teal), var(--teal2));
+  color: #03080f;
+}
+.ap-btn-primary:hover { opacity: .85; }
+.ap-btn-secondary {
+  background: rgba(0,200,224,.08); border: 1px solid rgba(0,200,224,.25);
+  color: var(--teal);
+}
+.ap-btn-secondary:hover { background: rgba(0,200,224,.15); }
+.ap-btn-danger {
+  background: rgba(255,43,85,.08); border: 1px solid rgba(255,43,85,.25);
+  color: var(--danger);
+}
+.ap-btn-danger:hover { background: rgba(255,43,85,.2); }
+
+/* Toast notification */
+.ap-toast {
+  position: fixed; bottom: 80px; right: 24px; z-index: 9999;
+  padding: .7rem 1.2rem; border-radius: 8px;
+  background: rgba(0,229,160,.15); border: 1px solid var(--ok);
+  color: var(--ok); font-family: var(--mono); font-size: .72rem;
+  letter-spacing: .08em; opacity: 0;
+  transform: translateY(10px); transition: all .3s;
+  pointer-events: none;
+}
+.ap-toast.show { opacity: 1; transform: translateY(0); }
+
+/* History list */
+.history-item {
+  padding: .6rem .8rem; background: var(--surface);
+  border-radius: 6px; margin-bottom: .5rem;
+  border-left: 3px solid var(--teal);
+}
+.history-time {
+  font-family: var(--mono); font-size: .58rem; color: var(--muted);
+}
+.history-desc {
+  font-family: var(--mono); font-size: .68rem; color: var(--text);
+  margin-top: 2px;
+}
+</style>
+
+<!-- Admin Trigger -->
+<button id="adminTrigger" title="Admin Paneli (Ctrl+Shift+A)" onclick="openAdminLogin()">⚙</button>
+
+<!-- Login Modal -->
+<div id="adminLogin">
+  <div class="login-box">
+    <div class="login-logo">HYDRO-PREDICT</div>
+    <div class="login-sub">// ADMİN ERİŞİM PANELİ</div>
+    <input type="password" id="adminPwInput" class="login-input"
+      placeholder="••••••••" maxlength="30"
+      onkeydown="if(event.key==='Enter')checkAdminPw()">
+    <button class="login-btn" onclick="checkAdminPw()">GİRİŞ YAP</button>
+    <div class="login-hint">Şifre: <strong>hydro2025</strong></div>
+  </div>
+</div>
+
+<!-- Backdrop -->
+<div id="adminBackdrop" onclick="closeAdmin()"></div>
+
+<!-- Admin Panel Drawer -->
+<div id="adminPanel">
+  <div class="ap-header">
+    <div>
+      <div class="ap-title">⚙ ADMİN PANELİ</div>
+      <div class="ap-subtitle">Tüm değişiklikler localStorage'a kaydedilir</div>
+    </div>
+    <button class="ap-close" onclick="closeAdmin()">✕</button>
+  </div>
+
+  <div class="ap-tabs">
+    <div class="ap-tab active" onclick="switchTab('tab-genel')">GENEL</div>
+    <div class="ap-tab" onclick="switchTab('tab-metrik')">METRİK</div>
+    <div class="ap-tab" onclick="switchTab('tab-grafik')">GRAFİK</div>
+    <div class="ap-tab" onclick="switchTab('tab-uyari')">UYARILAR</div>
+    <div class="ap-tab" onclick="switchTab('tab-tema')">TEMA</div>
+    <div class="ap-tab" onclick="switchTab('tab-gecmis')">GEÇMİŞ</div>
+  </div>
+
+  <div class="ap-body">
+
+    <!-- ── GENEL TAB ── -->
+    <div class="ap-pane active" id="tab-genel">
+      <div class="ap-section">
+        <div class="ap-section-title">SAYFA BAŞLIĞI</div>
+        <div class="ap-field">
+          <label class="ap-label">BROWSER BAŞLIĞI</label>
+          <input class="ap-input" id="f-pageTitle" value="HYDRO-PREDICT — Sapanca Gölü Dijital İkizi">
+        </div>
+        <div class="ap-field">
+          <label class="ap-label">NAV MARKA ADI</label>
+          <input class="ap-input" id="f-brandName" value="HYDRO-PREDICT">
+        </div>
+        <div class="ap-field">
+          <label class="ap-label">NAV ALT BAŞLIK</label>
+          <input class="ap-input" id="f-brandSub" value="SAPANCA GÖLÜ DİJİTAL İKİZİ">
+        </div>
+      </div>
+
+      <div class="ap-section">
+        <div class="ap-section-title">HERO BÖLÜMÜ</div>
+        <div class="ap-field">
+          <label class="ap-label">ANA BAŞLIK SATIRI 1</label>
+          <input class="ap-input" id="f-heroLine1" value="Sapanca Gölü'nün">
+        </div>
+        <div class="ap-field">
+          <label class="ap-label">ANA BAŞLIK SATIRI 2 (renkli)</label>
+          <input class="ap-input" id="f-heroLine2" value="Geleceğini Yönetiyoruz">
+        </div>
+        <div class="ap-field">
+          <label class="ap-label">AÇIKLAMA METNİ</label>
+          <textarea class="ap-textarea" id="f-heroDesc">Hibrit derin öğrenme mimarisi ile 30–180 günlük su seviyesi projeksiyonları. Havzanın fiziksel yapısı, meteorolojik tahminler ve 25 yıllık hidrolojik veri tek bir sistemde birleşiyor.</textarea>
+        </div>
+        <div class="ap-row">
+          <div class="ap-field">
+            <label class="ap-label">F1-SCORE</label>
+            <input class="ap-input" id="f-heroF1" value="0.98">
+          </div>
+          <div class="ap-field">
+            <label class="ap-label">HATA PAYI (MAE)</label>
+            <input class="ap-input" id="f-heroMae" value="4.6">
+          </div>
+        </div>
+      </div>
+
+      <div class="ap-section">
+        <div class="ap-section-title">NAV DURUM YAZISI</div>
+        <div class="ap-field">
+          <label class="ap-label">DURUM METNİ</label>
+          <input class="ap-input" id="f-navStatus" value="SİSTEM CANLI · VERİ AKIŞI AKTİF">
+        </div>
+      </div>
+    </div>
+
+    <!-- ── METRİK TAB ── -->
+    <div class="ap-pane" id="tab-metrik">
+      <div class="ap-section">
+        <div class="ap-section-title">GÖREVSEL DEĞERLER</div>
+        <div class="ap-row">
+          <div class="ap-field">
+            <label class="ap-label">GÜNCEL GÖL KOTU (m)</label>
+            <input class="ap-input" id="f-lakeLevel" type="number" step="0.01" value="30.47">
+          </div>
+          <div class="ap-field">
+            <label class="ap-label">KRİTİK EŞİK (m)</label>
+            <input class="ap-input" id="f-critLevel" type="number" step="0.01" value="29.90">
+          </div>
+        </div>
+        <div class="ap-row">
+          <div class="ap-field">
+            <label class="ap-label">MAKSİMUM KAPASİTE (m)</label>
+            <input class="ap-input" id="f-maxLevel" type="number" step="0.01" value="32.10">
+          </div>
+          <div class="ap-field">
+            <label class="ap-label">OPTİMAL OPERASYON (m)</label>
+            <input class="ap-input" id="f-optLevel" type="number" step="0.01" value="30.80">
+          </div>
+        </div>
+        <div class="ap-row">
+          <div class="ap-field">
+            <label class="ap-label">GEÇEN AY ORT. (m)</label>
+            <input class="ap-input" id="f-lastMonth" type="number" step="0.01" value="30.28">
+          </div>
+          <div class="ap-field">
+            <label class="ap-label">30 GÜN TAHMİN MİN (m)</label>
+            <input class="ap-input" id="f-forecast30min" type="number" step="0.01" value="30.12">
+          </div>
+        </div>
+      </div>
+
+      <div class="ap-section">
+        <div class="ap-section-title">METEOROLOJİ KARTı</div>
+        <div class="ap-row">
+          <div class="ap-field">
+            <label class="ap-label">SICAKLIK (°C)</label>
+            <input class="ap-input" id="f-temp" value="14.8">
+          </div>
+          <div class="ap-field">
+            <label class="ap-label">YAĞIŞ (mm)</label>
+            <input class="ap-input" id="f-precip" value="3.2">
+          </div>
+        </div>
+        <div class="ap-row">
+          <div class="ap-field">
+            <label class="ap-label">NEM (%)</label>
+            <input class="ap-input" id="f-humidity" value="68">
+          </div>
+          <div class="ap-field">
+            <label class="ap-label">RÜZGAR (km/s)</label>
+            <input class="ap-input" id="f-wind" value="12">
+          </div>
+        </div>
+        <div class="ap-field">
+          <label class="ap-label">BUHARLAŞMA (mm)</label>
+          <input class="ap-input" id="f-evap" value="2.1">
+        </div>
+      </div>
+
+      <div class="ap-section">
+        <div class="ap-section-title">MODEL METRİKLERİ</div>
+        <div class="ap-row-3">
+          <div class="ap-field">
+            <label class="ap-label">F1-SCORE</label>
+            <input class="ap-input" id="m-f1" value="0.98">
+          </div>
+          <div class="ap-field">
+            <label class="ap-label">MAE</label>
+            <input class="ap-input" id="m-mae" value="0.046">
+          </div>
+          <div class="ap-field">
+            <label class="ap-label">EĞİTİM GÜNÜ</label>
+            <input class="ap-input" id="m-days" value="9000+">
+          </div>
+        </div>
+        <div class="ap-row-3">
+          <div class="ap-field">
+            <label class="ap-label">DEĞİŞKEN</label>
+            <input class="ap-input" id="m-vars" value="36">
+          </div>
+          <div class="ap-field">
+            <label class="ap-label">KAYAN PENCERE</label>
+            <input class="ap-input" id="m-window" value="60">
+          </div>
+          <div class="ap-field">
+            <label class="ap-label">SENARYO</label>
+            <input class="ap-input" id="m-scenarios" value="8500+">
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── GRAFİK TAB ── -->
+    <div class="ap-pane" id="tab-grafik">
+      <div class="ap-section">
+        <div class="ap-section-title">30 GÜNLÜK TAHMİN</div>
+        <div class="ap-field">
+          <label class="ap-label">BAŞLANGIÇ SEVİYESİ (m)</label>
+          <input class="ap-input" id="g-startLevel" type="number" step="0.01" value="30.47">
+        </div>
+        <div class="ap-row">
+          <div class="ap-field">
+            <label class="ap-label">GÜNLÜK SAPMA AMAÇI (+/-)</label>
+            <input class="ap-input" id="g-drift30" type="number" step="0.001" value="-0.005">
+          </div>
+          <div class="ap-field">
+            <label class="ap-label">GÜVEN ARALIĞI (m)</label>
+            <input class="ap-input" id="g-ci30" type="number" step="0.01" value="0.08">
+          </div>
+        </div>
+        <div class="ap-row">
+          <div class="ap-field">
+            <label class="ap-label">Y-EKSENİ MİN (m)</label>
+            <input class="ap-input" id="g-ymin30" type="number" step="0.1" value="29.6">
+          </div>
+          <div class="ap-field">
+            <label class="ap-label">Y-EKSENİ MAK (m)</label>
+            <input class="ap-input" id="g-ymax30" type="number" step="0.1" value="31.0">
+          </div>
+        </div>
+      </div>
+
+      <div class="ap-section">
+        <div class="ap-section-title">180 GÜNLÜK STRATEJİK</div>
+        <div class="ap-row">
+          <div class="ap-field">
+            <label class="ap-label">İYİMSER SAPMA/GÜN</label>
+            <input class="ap-input" id="g-drift180opt" type="number" step="0.001" value="0.002">
+          </div>
+          <div class="ap-field">
+            <label class="ap-label">BAZ SAPMA/GÜN</label>
+            <input class="ap-input" id="g-drift180base" type="number" step="0.001" value="-0.003">
+          </div>
+        </div>
+        <div class="ap-field">
+          <label class="ap-label">KÖTÜMSERİSTİK SAPMA/GÜN</label>
+          <input class="ap-input" id="g-drift180pess" type="number" step="0.001" value="-0.009">
+        </div>
+        <div class="ap-row">
+          <div class="ap-field">
+            <label class="ap-label">Y-EKSENİ MİN (m)</label>
+            <input class="ap-input" id="g-ymin180" type="number" step="0.1" value="28.8">
+          </div>
+          <div class="ap-field">
+            <label class="ap-label">Y-EKSENİ MAK (m)</label>
+            <input class="ap-input" id="g-ymax180" type="number" step="0.1" value="31.8">
+          </div>
+        </div>
+      </div>
+
+      <div class="ap-section">
+        <div class="ap-section-title">KRİTİK ÇİZGİ ETİKETLERİ</div>
+        <div class="ap-field">
+          <label class="ap-label">30 GÜN GRAFİK ETİKETİ</label>
+          <input class="ap-input" id="g-critLabel30" value="KRİTİK: 29.90 m">
+        </div>
+        <div class="ap-field">
+          <label class="ap-label">180 GÜN GRAFİK ETİKETİ</label>
+          <input class="ap-input" id="g-critLabel180" value="KRİTİK EŞİK: 29.90 m">
+        </div>
+      </div>
+    </div>
+
+    <!-- ── UYARILAR TAB ── -->
+    <div class="ap-pane" id="tab-uyari">
+      <div class="ap-section">
+        <div class="ap-section-title">UYARI KART 1</div>
+        <div class="ap-field">
+          <label class="ap-label">BAŞLIK</label>
+          <input class="ap-input" id="w1-title" value="NORMAL OPERASYON">
+        </div>
+        <div class="ap-field">
+          <label class="ap-label">AÇIKLAMA</label>
+          <textarea class="ap-textarea" id="w1-desc">Güncel seviye (30.47 m) kritik eşiğin (29.90 m) 57 cm üzerinde. 30 günlük tahmin güvenli zona işaret ediyor.</textarea>
+        </div>
+        <div class="ap-field">
+          <label class="ap-label">AKSİYON</label>
+          <input class="ap-input" id="w1-action" value="Rutin izleme devam ediyor">
+        </div>
+        <div class="ap-field">
+          <label class="ap-label">TİP</label>
+          <select class="ap-select" id="w1-type">
+            <option value="warn-ok" selected>OK (Yeşil)</option>
+            <option value="warn-medium">ORTA (Turuncu)</option>
+            <option value="warn-high">KRİTİK (Kırmızı)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="ap-section">
+        <div class="ap-section-title">UYARI KART 2</div>
+        <div class="ap-field">
+          <label class="ap-label">BAŞLIK</label>
+          <input class="ap-input" id="w2-title" value="ORTA VADELİ RİSK">
+        </div>
+        <div class="ap-field">
+          <label class="ap-label">AÇIKLAMA</label>
+          <textarea class="ap-textarea" id="w2-desc">90 günlük projeksiyon kötümser senaryoda 30.05 m'ye gerileme riski gösteriyor. Hazırlık tedbirleri değerlendirilebilir.</textarea>
+        </div>
+        <div class="ap-field">
+          <label class="ap-label">AKSİYON</label>
+          <input class="ap-input" id="w2-action" value="→ Tüketim azaltma planı gözden geçirilsin">
+        </div>
+        <div class="ap-field">
+          <label class="ap-label">TİP</label>
+          <select class="ap-select" id="w2-type">
+            <option value="warn-ok">OK (Yeşil)</option>
+            <option value="warn-medium" selected>ORTA (Turuncu)</option>
+            <option value="warn-high">KRİTİK (Kırmızı)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="ap-section">
+        <div class="ap-section-title">UYARI KART 3</div>
+        <div class="ap-field">
+          <label class="ap-label">BAŞLIK</label>
+          <input class="ap-input" id="w3-title" value="METEOROLOJİK DURUM">
+        </div>
+        <div class="ap-field">
+          <label class="ap-label">AÇIKLAMA</label>
+          <textarea class="ap-textarea" id="w3-desc">Önümüzdeki 7 günde toplam 18-24 mm yağış bekleniyor. Karla karışık yağış havzada ekstra dolum sağlayabilir.</textarea>
+        </div>
+        <div class="ap-field">
+          <label class="ap-label">AKSİYON</label>
+          <input class="ap-input" id="w3-action" value="ECMWF / MGM kaynaklı tahmin">
+        </div>
+        <div class="ap-field">
+          <label class="ap-label">TİP</label>
+          <select class="ap-select" id="w3-type">
+            <option value="warn-ok" selected>OK (Yeşil)</option>
+            <option value="warn-medium">ORTA (Turuncu)</option>
+            <option value="warn-high">KRİTİK (Kırmızı)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="ap-section">
+        <div class="ap-section-title">UYARI KART 4–6</div>
+        <div class="ap-field">
+          <label class="ap-label">KART 4 BAŞLIK</label>
+          <input class="ap-input" id="w4-title" value="TALEP YÖNETİMİ">
+        </div>
+        <div class="ap-field">
+          <label class="ap-label">KART 5 BAŞLIK</label>
+          <input class="ap-input" id="w5-title" value="ORMAN ÖRTÜSÜ & HAVZA">
+        </div>
+        <div class="ap-field">
+          <label class="ap-label">KART 6 BAŞLIK</label>
+          <input class="ap-input" id="w6-title" value="YÖNETİM KAPASİTESİ">
+        </div>
+      </div>
+    </div>
+
+    <!-- ── TEMA TAB ── -->
+    <div class="ap-pane" id="tab-tema">
+      <div class="ap-section">
+        <div class="ap-section-title">RENK PALETİ</div>
+        <div class="ap-field">
+          <label class="ap-label">ANA AKSAN (TEAL)</label>
+          <div class="ap-color-row">
+            <input type="color" class="ap-color-input" id="c-teal" value="#00c8e0">
+            <input class="ap-input" id="c-teal-hex" value="#00c8e0">
+          </div>
+        </div>
+        <div class="ap-field">
+          <label class="ap-label">İKİNCİL AKSAN (TEAL2)</label>
+          <div class="ap-color-row">
+            <input type="color" class="ap-color-input" id="c-teal2" value="#00e5d0">
+            <input class="ap-input" id="c-teal2-hex" value="#00e5d0">
+          </div>
+        </div>
+        <div class="ap-field">
+          <label class="ap-label">UYARI RENGİ</label>
+          <div class="ap-color-row">
+            <input type="color" class="ap-color-input" id="c-warn" value="#ff6b35">
+            <input class="ap-input" id="c-warn-hex" value="#ff6b35">
+          </div>
+        </div>
+        <div class="ap-field">
+          <label class="ap-label">KRİTİK / TEHLİKE</label>
+          <div class="ap-color-row">
+            <input type="color" class="ap-color-input" id="c-danger" value="#ff2b55">
+            <input class="ap-input" id="c-danger-hex" value="#ff2b55">
+          </div>
+        </div>
+        <div class="ap-field">
+          <label class="ap-label">NORMAL / TAMAM</label>
+          <div class="ap-color-row">
+            <input type="color" class="ap-color-input" id="c-ok" value="#00e5a0">
+            <input class="ap-input" id="c-ok-hex" value="#00e5a0">
+          </div>
+        </div>
+        <div class="ap-field">
+          <label class="ap-label">ARKA PLAN (KOYU)</label>
+          <div class="ap-color-row">
+            <input type="color" class="ap-color-input" id="c-deep" value="#03080f">
+            <input class="ap-input" id="c-deep-hex" value="#03080f">
+          </div>
+        </div>
+        <div class="ap-field">
+          <label class="ap-label">PANEL ARKA PLANI</label>
+          <div class="ap-color-row">
+            <input type="color" class="ap-color-input" id="c-panel" value="#0d1e35">
+            <input class="ap-input" id="c-panel-hex" value="#0d1e35">
+          </div>
+        </div>
+      </div>
+
+      <div class="ap-section">
+        <div class="ap-section-title">GÖRÜNÜRLÜK</div>
+        <div class="ap-toggle-row">
+          <span class="ap-toggle-lbl">Pulse Animasyonu (Yeşil Nokta)</span>
+          <button class="ap-toggle on" id="t-pulse" onclick="this.classList.toggle('on'); applyToggle('t-pulse','.pulse','animation')"></button>
+        </div>
+        <div class="ap-toggle-row">
+          <span class="ap-toggle-lbl">Kritik Uyarı Yanıp Sönme</span>
+          <button class="ap-toggle on" id="t-warnblink" onclick="this.classList.toggle('on')"></button>
+        </div>
+        <div class="ap-toggle-row">
+          <span class="ap-toggle-lbl">Harita Görüntüle</span>
+          <button class="ap-toggle on" id="t-map" onclick="this.classList.toggle('on'); document.querySelector('.map-canvas-wrap').style.display=this.classList.contains('on')?'':'none'"></button>
+        </div>
+        <div class="ap-toggle-row">
+          <span class="ap-toggle-lbl">Footer Göster</span>
+          <button class="ap-toggle on" id="t-footer" onclick="this.classList.toggle('on'); document.querySelector('footer').style.display=this.classList.contains('on')?'':'none'"></button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── GEÇMİŞ TAB ── -->
+    <div class="ap-pane" id="tab-gecmis">
+      <div class="ap-section">
+        <div class="ap-section-title">DEĞİŞİKLİK GEÇMİŞİ</div>
+        <div id="changeHistory">
+          <div style="font-family:var(--mono);font-size:.65rem;color:var(--muted);text-align:center;padding:2rem 0;">
+            Henüz kayıt yok.<br>Değişiklik kaydedince burada görünür.
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- end ap-body -->
+
+  <div class="ap-footer">
+    <button class="ap-btn ap-btn-primary" onclick="applyAndSave()">💾 KAYDET & UYGULA</button>
+    <button class="ap-btn ap-btn-secondary" onclick="exportHTML()">⬇ HTML İNDİR</button>
+    <button class="ap-btn ap-btn-danger" onclick="resetAll()">↺</button>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="ap-toast" id="adminToast">✓ Kaydedildi</div>
+
+<script>
+/* ════════════════════════════════════════════════
+   ADMIN PANEL CORE
+═══════════════════════════════════════════════════ */
+const ADMIN_PW   = 'hydro2025';
+const STORAGE_KEY = 'hydropredict_admin_v1';
+const HISTORY_KEY = 'hydropredict_history_v1';
+
+/* ── Open login ── */
+function openAdminLogin() {
+  document.getElementById('adminLogin').classList.add('show');
+  document.getElementById('adminBackdrop').style.display = 'block';
+  setTimeout(() => document.getElementById('adminPwInput').focus(), 100);
+}
+
+/* ── Check password ── */
+function checkAdminPw() {
+  const pw = document.getElementById('adminPwInput').value;
+  if (pw === ADMIN_PW) {
+    document.getElementById('adminLogin').classList.remove('show');
+    document.getElementById('adminPanel').classList.add('open');
+    document.getElementById('adminPwInput').value = '';
+    loadFormFromStorage();
+  } else {
+    const inp = document.getElementById('adminPwInput');
+    inp.classList.add('error');
+    inp.value = '';
+    setTimeout(() => inp.classList.remove('error'), 600);
+  }
+}
+
+/* ── Close admin ── */
+function closeAdmin() {
+  document.getElementById('adminPanel').classList.remove('open');
+  document.getElementById('adminBackdrop').style.display = 'none';
+  document.getElementById('adminLogin').classList.remove('show');
+}
+
+/* ── Keyboard shortcut ── */
+document.addEventListener('keydown', e => {
+  if (e.ctrlKey && e.shiftKey && e.key === 'A') openAdminLogin();
+  if (e.key === 'Escape') closeAdmin();
+});
+
+/* ── Tab switching ── */
+function switchTab(id) {
+  document.querySelectorAll('.ap-pane').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.ap-tab').forEach(t => t.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  const idx = ['tab-genel','tab-metrik','tab-grafik','tab-uyari','tab-tema','tab-gecmis'].indexOf(id);
+  document.querySelectorAll('.ap-tab')[idx].classList.add('active');
+}
+
+/* ── Collect all form values ── */
+function collectFormValues() {
+  const ids = [
+    'f-pageTitle','f-brandName','f-brandSub','f-heroLine1','f-heroLine2',
+    'f-heroDesc','f-heroF1','f-heroMae','f-navStatus',
+    'f-lakeLevel','f-critLevel','f-maxLevel','f-optLevel','f-lastMonth','f-forecast30min',
+    'f-temp','f-precip','f-humidity','f-wind','f-evap',
+    'm-f1','m-mae','m-days','m-vars','m-window','m-scenarios',
+    'g-startLevel','g-drift30','g-ci30','g-ymin30','g-ymax30',
+    'g-drift180opt','g-drift180base','g-drift180pess','g-ymin180','g-ymax180',
+    'g-critLabel30','g-critLabel180',
+    'w1-title','w1-desc','w1-action','w2-title','w2-desc','w2-action',
+    'w3-title','w3-desc','w3-action','w4-title','w5-title','w6-title',
+    'c-teal-hex','c-teal2-hex','c-warn-hex','c-danger-hex','c-ok-hex','c-deep-hex','c-panel-hex',
+  ];
+  const selects = ['w1-type','w2-type','w3-type'];
+  const data = {};
+  ids.forEach(id => { const el = document.getElementById(id); if(el) data[id] = el.value; });
+  selects.forEach(id => { const el = document.getElementById(id); if(el) data[id] = el.value; });
+  return data;
+}
+
+/* ── Apply form values to page ── */
+function applyFormValues(data) {
+  // Page title
+  if (data['f-pageTitle']) document.title = data['f-pageTitle'];
+
+  // Nav brand
+  if (data['f-brandName']) {
+    const el = document.querySelector('.brand-text');
+    if (el) el.textContent = data['f-brandName'];
+  }
+  if (data['f-brandSub']) {
+    const el = document.querySelector('.brand-sub');
+    if (el) el.textContent = data['f-brandSub'];
+  }
+
+  // Hero
+  const heroTitle = document.querySelector('.hero-title');
+  if (heroTitle) {
+    heroTitle.innerHTML = `${data['f-heroLine1'] || ''}<br><span>${data['f-heroLine2'] || ''}</span>`;
+  }
+  if (data['f-heroDesc']) {
+    const el = document.querySelector('.hero-desc');
+    if (el) el.textContent = data['f-heroDesc'];
+  }
+
+  // Hero stats
+  const hvals = document.querySelectorAll('.hstat-val');
+  if (hvals[0] && data['f-heroF1']) hvals[0].textContent = data['f-heroF1'];
+  if (hvals[1] && data['f-heroMae']) hvals[1].innerHTML = `${data['f-heroMae']}<span style="font-size:1rem;color:var(--muted)">cm</span>`;
+
+  // Nav status
+  if (data['f-navStatus']) {
+    const el = document.querySelector('.nav-status');
+    if (el) el.innerHTML = `<div class="pulse"></div>${data['f-navStatus']}`;
+  }
+
+  // Lake level cards
+  const cards = document.querySelectorAll('.card-value');
+  const deltas = document.querySelectorAll('.card-delta');
+
+  const lvl = parseFloat(data['f-lakeLevel'] || 30.47);
+  const crit = parseFloat(data['f-critLevel'] || 29.90);
+  const diff = (lvl - crit).toFixed(2);
+
+  if (cards[0]) cards[0].innerHTML = `${lvl}<span class="card-unit">m</span>`;
+  if (cards[1]) cards[1].innerHTML = `+${diff}<span class="card-unit">m</span>`;
+  if (deltas[0]) deltas[0].textContent = `↑ Kritik eşiğin ${Math.abs(diff*100).toFixed(0)} cm üzerinde`;
+  if (deltas[1]) deltas[1].textContent = `≥ ${crit} m eşiği · GÜVENLİ ZON`;
+
+  if (cards[2] && data['f-precip']) cards[2].innerHTML = `${data['f-precip']}<span class="card-unit">mm</span>`;
+  if (cards[3] && data['f-temp'])   cards[3].innerHTML = `${data['f-temp']}<span class="card-unit">°C</span>`;
+  if (deltas[3] && data['f-humidity'] && data['f-wind'])
+    deltas[3].textContent = `Nem: %${data['f-humidity']} · Rüzgar: ${data['f-wind']} km/s KD`;
+  if (cards[4] && data['f-evap'])   cards[4].innerHTML = `${data['f-evap']}<span class="card-unit">mm</span>`;
+  if (cards[5] && data['f-forecast30min']) cards[5].innerHTML = `${data['f-forecast30min']}<span class="card-unit">m</span>`;
+
+  // Gauge num
+  const gnum = document.querySelector('.gauge-num');
+  if (gnum && data['f-lakeLevel']) gnum.textContent = data['f-lakeLevel'];
+
+  // Level bars
+  const bars = document.querySelectorAll('.lbar-fill');
+  const vals = document.querySelectorAll('.lbar-val');
+  const maxL = parseFloat(data['f-maxLevel'] || 32.10);
+  const minL = 28.50;
+  const r = maxL - minL;
+  const pct = v => Math.max(0, Math.min(100, ((v - minL) / r * 100).toFixed(1))) + '%';
+
+  if (bars[0] && data['f-lakeLevel'])   { bars[0].style.width = pct(lvl); vals[0].textContent = lvl + ' m'; }
+  if (bars[1] && data['f-maxLevel'])    { bars[1].style.width = '100%'; vals[1].textContent = maxL + ' m'; }
+  if (bars[2] && data['f-critLevel'])   { bars[2].style.width = pct(crit); vals[2].textContent = crit + ' m'; }
+  if (bars[3] && data['f-optLevel'])    { bars[3].style.width = pct(parseFloat(data['f-optLevel'])); vals[3].textContent = data['f-optLevel'] + ' m'; }
+  if (bars[4] && data['f-lastMonth'])   { bars[4].style.width = pct(parseFloat(data['f-lastMonth'])); vals[4].textContent = data['f-lastMonth'] + ' m'; }
+
+  // Warning cards
+  applyWarnCard(0, data['w1-title'], data['w1-desc'], data['w1-action'], data['w1-type']);
+  applyWarnCard(1, data['w2-title'], data['w2-desc'], data['w2-action'], data['w2-type']);
+  applyWarnCard(2, data['w3-title'], data['w3-desc'], data['w3-action'], data['w3-type']);
+  const wCards = document.querySelectorAll('.warn-title');
+  if (wCards[3] && data['w4-title']) wCards[3].textContent = data['w4-title'];
+  if (wCards[4] && data['w5-title']) wCards[4].textContent = data['w5-title'];
+  if (wCards[5] && data['w6-title']) wCards[5].textContent = data['w6-title'];
+
+  // Model metrics
+  const mvals = document.querySelectorAll('.metric-val');
+  const mkeys = ['m-f1','m-mae','m-days','m-vars','m-window','m-scenarios'];
+  mvals.forEach((el, i) => { if (data[mkeys[i]]) el.textContent = data[mkeys[i]]; });
+
+  // Colors
+  const colorMap = {
+    '--teal': data['c-teal-hex'],
+    '--teal2': data['c-teal2-hex'],
+    '--warn': data['c-warn-hex'],
+    '--danger': data['c-danger-hex'],
+    '--ok': data['c-ok-hex'],
+    '--deep': data['c-deep-hex'],
+    '--panel': data['c-panel-hex'],
+  };
+  Object.entries(colorMap).forEach(([prop, val]) => {
+    if (val) document.documentElement.style.setProperty(prop, val);
+  });
+
+  // Rebuild charts with new data
+  rebuildCharts(data);
+}
+
+function applyWarnCard(idx, title, desc, action, type) {
+  const cards = document.querySelectorAll('.warn-card');
+  if (!cards[idx]) return;
+  const c = cards[idx];
+  // type class
+  if (type) {
+    c.className = `warn-card ${type}`;
+  }
+  const t = c.querySelector('.warn-title');
+  const d = c.querySelector('.warn-desc');
+  const a = c.querySelector('.warn-action');
+  if (t && title) t.textContent = title;
+  if (d && desc)  d.textContent = desc;
+  if (a && action) a.textContent = action;
+}
+
+/* ── Rebuild Charts ── */
+let chart30Inst = null, chart180Inst = null;
+
+function rebuildCharts(data) {
+  const startLevel  = parseFloat(data['g-startLevel']   || 30.47);
+  const drift30     = parseFloat(data['g-drift30']       || -0.005);
+  const ci30        = parseFloat(data['g-ci30']          || 0.08);
+  const ymin30      = parseFloat(data['g-ymin30']        || 29.6);
+  const ymax30      = parseFloat(data['g-ymax30']        || 31.0);
+  const drift180opt = parseFloat(data['g-drift180opt']   || 0.002);
+  const drift180base= parseFloat(data['g-drift180base']  || -0.003);
+  const drift180pess= parseFloat(data['g-drift180pess']  || -0.009);
+  const ymin180     = parseFloat(data['g-ymin180']       || 28.8);
+  const ymax180     = parseFloat(data['g-ymax180']       || 31.8);
+  const crit        = parseFloat(data['f-critLevel']     || 29.90);
+  const cl30        = data['g-critLabel30']  || 'KRİTİK: ' + crit + ' m';
+  const cl180       = data['g-critLabel180'] || 'KRİTİK EŞİK: ' + crit + ' m';
+
+  // Destroy existing
+  if (chart30Inst)  { chart30Inst.destroy();  chart30Inst  = null; }
+  if (chart180Inst) { chart180Inst.destroy(); chart180Inst = null; }
+
+  // 30 day
+  const labels30 = genDates(0, 31);
+  const rng30 = seededRand(99);
+  const base30 = []; let lv = startLevel;
+  for (let i = 0; i <= 30; i++) { lv += drift30 + (rng30() - 0.5) * 0.06; base30.push(parseFloat(lv.toFixed(3))); }
+  const upper30 = base30.map(v => parseFloat((v + ci30 + rng30()*0.02).toFixed(3)));
+  const lower30 = base30.map(v => parseFloat((v - ci30 - rng30()*0.02).toFixed(3)));
+
+  const ctx30 = document.getElementById('forecast30Chart').getContext('2d');
+  chart30Inst = new Chart(ctx30, {
+    type:'line',
+    data:{ labels: labels30, datasets:[
+      { label:'Üst Sınır (%95)', data:upper30, borderColor:'transparent', backgroundColor:'rgba(0,200,224,.12)', fill:'+2', pointRadius:0, tension:.4 },
+      { label:'Tahmin (Baz)',    data:base30,  borderColor:'#00c8e0', borderWidth:2.5, backgroundColor:'transparent', fill:false, pointRadius:0, tension:.4 },
+      { label:'Alt Sınır (%95)',data:lower30, borderColor:'transparent', backgroundColor:'rgba(0,200,224,.12)', fill:'-2', pointRadius:0, tension:.4 },
+    ]},
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      interaction:{mode:'index',intersect:false},
+      plugins:{
+        legend:{labels:{color:'#4a6b8a',font:{family:"'IBM Plex Mono'",size:10}}},
+        annotation:{annotations:{critLine:{type:'line',yMin:crit,yMax:crit,borderColor:'rgba(255,43,85,.7)',borderWidth:1.5,borderDash:[6,4],label:{content:cl30,display:true,color:'rgba(255,43,85,.9)',font:{family:"'IBM Plex Mono'",size:9},position:'end',backgroundColor:'rgba(255,43,85,.1)'}}}},
+        tooltip:{backgroundColor:'rgba(6,14,26,.95)',borderColor:'rgba(0,200,224,.3)',borderWidth:1,titleColor:'#00c8e0',bodyColor:'#c8dff0',titleFont:{family:"'IBM Plex Mono'",size:11},bodyFont:{family:"'IBM Plex Mono'",size:10},callbacks:{label:ctx=>` ${ctx.dataset.label}: ${ctx.parsed.y.toFixed(3)} m`}}
+      },
+      scales:{
+        x:{grid:{color:'rgba(26,48,80,.6)'},ticks:{color:'#4a6b8a',font:{family:"'IBM Plex Mono'",size:9},maxTicksLimit:8}},
+        y:{grid:{color:'rgba(26,48,80,.6)'},ticks:{color:'#4a6b8a',font:{family:"'IBM Plex Mono'",size:9},callback:v=>v.toFixed(2)+' m'},min:ymin30,max:ymax30}
+      }
+    }
+  });
+
+  // 180 day
+  const labels180 = genDates(0, 180, 1);
+  function gp(drift, seed) {
+    const r = seededRand(seed); const pts=[]; let l=startLevel;
+    for(let i=0;i<180;i++){l+=drift+(r()-.5)*.09; pts.push(parseFloat(l.toFixed(3)));} return pts;
+  }
+  const ctx180 = document.getElementById('forecast180Chart').getContext('2d');
+  chart180Inst = new Chart(ctx180, {
+    type:'line',
+    data:{ labels:labels180, datasets:[
+      {label:'İyimser Senaryo', data:gp(drift180opt,10), borderColor:'rgba(0,229,160,.8)',borderWidth:1.5,backgroundColor:'rgba(0,229,160,.05)',pointRadius:0,tension:.4,fill:false},
+      {label:'Baz Senaryo',     data:gp(drift180base,20),borderColor:'#00c8e0',borderWidth:2.5,backgroundColor:'transparent',pointRadius:0,tension:.4,fill:false},
+      {label:'Kötümser Senaryo',data:gp(drift180pess,30),borderColor:'rgba(255,107,53,.8)',borderWidth:1.5,backgroundColor:'rgba(255,107,53,.05)',pointRadius:0,tension:.4,fill:false},
+    ]},
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      interaction:{mode:'index',intersect:false},
+      plugins:{
+        legend:{labels:{color:'#4a6b8a',font:{family:"'IBM Plex Mono'",size:10}}},
+        annotation:{annotations:{critLine:{type:'line',yMin:crit,yMax:crit,borderColor:'rgba(255,43,85,.7)',borderWidth:1.5,borderDash:[6,4],label:{content:cl180,display:true,color:'rgba(255,43,85,.9)',font:{family:"'IBM Plex Mono'",size:9},position:'start',backgroundColor:'rgba(255,43,85,.1)'}}}},
+        tooltip:{backgroundColor:'rgba(6,14,26,.95)',borderColor:'rgba(0,200,224,.3)',borderWidth:1,titleColor:'#00c8e0',bodyColor:'#c8dff0',titleFont:{family:"'IBM Plex Mono'",size:11},bodyFont:{family:"'IBM Plex Mono'",size:10},callbacks:{label:ctx=>` ${ctx.dataset.label}: ${ctx.parsed.y.toFixed(3)} m`}}
+      },
+      scales:{
+        x:{grid:{color:'rgba(26,48,80,.5)'},ticks:{color:'#4a6b8a',font:{family:"'IBM Plex Mono'",size:9},maxTicksLimit:10}},
+        y:{grid:{color:'rgba(26,48,80,.5)'},ticks:{color:'#4a6b8a',font:{family:"'IBM Plex Mono'",size:9},callback:v=>v.toFixed(2)+' m'},min:ymin180,max:ymax180}
+      }
+    }
+  });
+}
+
+/* ── Save & Apply ── */
+function applyAndSave() {
+  const data = collectFormValues();
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+  applyFormValues(data);
+  addHistory('Değişiklikler kaydedildi ve uygulandı');
+  showToast('✓ Kaydedildi ve uygulandı');
+}
+
+/* ── Load from storage ── */
+function loadFormFromStorage() {
+  const raw = localStorage.getItem(STORAGE_KEY);
+  if (!raw) return;
+  const data = JSON.parse(raw);
+  // Populate form fields
+  Object.entries(data).forEach(([id, val]) => {
+    const el = document.getElementById(id);
+    if (el) el.value = val;
+  });
+  // Sync color pickers
+  ['teal','teal2','warn','danger','ok','deep','panel'].forEach(k => {
+    const hex = document.getElementById(`c-${k}-hex`);
+    const cp  = document.getElementById(`c-${k}`);
+    if (hex && cp) cp.value = hex.value;
+  });
+  applyFormValues(data);
+  loadHistory();
+}
+
+/* ── Color picker sync ── */
+['teal','teal2','warn','danger','ok','deep','panel'].forEach(k => {
+  const cp  = document.getElementById(`c-${k}`);
+  const hex = document.getElementById(`c-${k}-hex`);
+  if (cp && hex) {
+    cp.addEventListener('input', () => hex.value = cp.value);
+    hex.addEventListener('input', () => { if(/^#[0-9a-f]{6}$/i.test(hex.value)) cp.value = hex.value; });
+  }
+});
+
+/* ── History ── */
+function addHistory(desc) {
+  const hist = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
+  hist.unshift({ time: new Date().toLocaleString('tr-TR'), desc });
+  if (hist.length > 30) hist.pop();
+  localStorage.setItem(HISTORY_KEY, JSON.stringify(hist));
+  loadHistory();
+}
+
+function loadHistory() {
+  const hist = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
+  const el = document.getElementById('changeHistory');
+  if (!el) return;
+  if (hist.length === 0) {
+    el.innerHTML = '<div style="font-family:var(--mono);font-size:.65rem;color:var(--muted);text-align:center;padding:2rem 0;">Henüz kayıt yok.</div>';
+    return;
+  }
+  el.innerHTML = hist.map(h => `
+    <div class="history-item">
+      <div class="history-time">${h.time}</div>
+      <div class="history-desc">${h.desc}</div>
+    </div>
+  `).join('');
+}
+
+/* ── Reset ── */
+function resetAll() {
+  if (!confirm('Tüm değişiklikler sıfırlansın mı?')) return;
+  localStorage.removeItem(STORAGE_KEY);
+  localStorage.removeItem(HISTORY_KEY);
+  showToast('↺ Sıfırlandı — Sayfa yenileniyor...');
+  setTimeout(() => location.reload(), 1200);
+}
+
+/* ── Export HTML (bake values into file) ── */
+function exportHTML() {
+  const data = collectFormValues();
+  // Get current page HTML
+  const html = document.documentElement.outerHTML;
+
+  // Inject saved data as a self-applying bootstrap script
+  const bootstrapScript = `
+<script id="admin-bootstrap">
+(function(){
+  const SAVED = ${JSON.stringify(data)};
+  Object.entries(SAVED).forEach(([id,val])=>{
+    const el=document.getElementById(id);
+    if(el) el.value=val;
+  });
+  // Apply on load
+  window.addEventListener('DOMContentLoaded', function() {
+    if(typeof applyFormValues === 'function') {
+      applyFormValues(SAVED);
+    }
+  });
+})();
+<\/script>`;
+
+  // Insert before closing head
+  const exported = html.replace('</head>', bootstrapScript + '\n</head>');
+
+  const blob = new Blob([exported], { type: 'text/html;charset=utf-8' });
+  const url  = URL.createObjectURL(blob);
+  const a    = document.createElement('a');
+  a.href = url;
+  a.download = `hydro-predict-${new Date().toISOString().slice(0,10)}.html`;
+  a.click();
+  URL.revokeObjectURL(url);
+  addHistory('HTML dosyası indirildi');
+  showToast('⬇ HTML indirildi');
+}
+
+/* ── Toast ── */
+function showToast(msg) {
+  const t = document.getElementById('adminToast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+/* ── Toggle helper ── */
+function applyToggle(toggleId, selector, prop) {
+  const isOn = document.getElementById(toggleId).classList.contains('on');
+  document.querySelectorAll(selector).forEach(el => {
+    el.style[prop] = isOn ? '' : 'none';
+  });
+}
+
+/* ── Auto-load on page start ── */
+window.addEventListener('load', () => {
+  const raw = localStorage.getItem(STORAGE_KEY);
+  if (raw) {
+    try {
+      const data = JSON.parse(raw);
+      Object.entries(data).forEach(([id, val]) => {
+        const el = document.getElementById(id);
+        if (el) el.value = val;
+      });
+      applyFormValues(data);
+    } catch(e) { console.warn('Admin data load error', e); }
+  }
+  loadHistory();
+});
+</script>
+</body>
+</html>
